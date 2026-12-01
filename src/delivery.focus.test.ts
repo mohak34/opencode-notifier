@@ -8,7 +8,7 @@ afterAll(() => rmSync(fixtureRoot, { recursive: true, force: true }))
 
 // Runs handleEvent in a child process with the terminal reported as focused and every channel stubbed,
 // so module mocks never leak into other test files. Returns the channels that delivered.
-async function deliveredWhileFocused(suppressWhenFocused: unknown): Promise<string[]> {
+async function deliveredWhileFocused(suppressWhenFocused: unknown, asyncFocus = false, focused = true): Promise<string[]> {
   const configPath = join(fixtureRoot, "config.json")
   writeFileSync(configPath, JSON.stringify({
     suppressWhenFocused, bell: true,
@@ -19,7 +19,7 @@ async function deliveredWhileFocused(suppressWhenFocused: unknown): Promise<stri
     const { mock } = await import("bun:test")
     const log = (line) => process.stdout.write(line + "\\n")
     mock.module(${module("focus.ts")}, () => ({
-      isTerminalFocused: () => (log("focus-query"), true),
+      isTerminalFocused: () => (log("focus-query"), ${asyncFocus ? `Promise.resolve(${focused})` : focused}),
       focusTerminal: async () => {}, isTerminalJumpBackSupported: () => false, debugFocusState: () => {},
     }))
     mock.module(${module("notify.ts")}, () => ({ sendNotification: async () => log("notification") }))
@@ -54,4 +54,10 @@ test("suppressWhenFocused list skips only the listed channels", async () => {
 
 test("an empty suppressWhenFocused list never queries focus", async () => {
   expect(await deliveredWhileFocused([])).toEqual(["bell", "command", "notification", "sound"])
+})
+
+test("awaits asynchronous WSL focus instead of treating a Promise as focused", async () => {
+  expect(await deliveredWhileFocused(true, true, true)).toEqual(["focus-query"])
+  expect(await deliveredWhileFocused(true, true, false)).toEqual(["bell", "command", "focus-query", "notification", "sound"])
+  expect(await deliveredWhileFocused(["notification"], true, true)).toEqual(["bell", "command", "focus-query", "sound"])
 })

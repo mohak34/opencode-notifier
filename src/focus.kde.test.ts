@@ -53,6 +53,7 @@ async function run(script: string, pinned?: string, vscodeHost = false, options:
       HYPRLAND_INSTANCE_SIGNATURE: undefined, SWAYSOCK: undefined, NIRI_SOCKET: undefined,
       TMUX: undefined, WEZTERM_PANE: undefined, ZELLIJ_SESSION_NAME: undefined, ZELLIJ_PANE_ID: undefined,
       TERM_PROGRAM: options.termProgram, OPENCODE_NOTIFIER_WINDOW_ID: pinned,
+      WT_SESSION: undefined,
       FIXTURE_HOST_WINDOWS: options.hostWindows, FIXTURE_ACTIVATION_FAILS: options.activationFails ? "1" : undefined,
       DBUS_SESSION_BUS_ADDRESS: "fixture",
       OPENCODE_NOTIFIER_CONFIG_PATH: configPath, OPENCODE_CLIENT: "cli",
@@ -168,7 +169,7 @@ test.skipIf(process.platform !== "linux")("KDE X11 without kdotool keeps xdotool
     env: {
       ...process.env, PATH: xdotoolDirectory, DISPLAY: ":0", KDE_SESSION_VERSION: "6", WAYLAND_DISPLAY: undefined,
       TMUX: undefined, WEZTERM_PANE: undefined, ZELLIJ_SESSION_NAME: undefined, ZELLIJ_PANE_ID: undefined,
-      OPENCODE_NOTIFIER_WINDOW_ID: undefined,
+      OPENCODE_NOTIFIER_WINDOW_ID: undefined, WT_SESSION: undefined,
     }, stdout: "pipe", stderr: "pipe",
   })
   const output = await new Response(child.stdout).text()

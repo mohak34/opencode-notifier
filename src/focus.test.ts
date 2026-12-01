@@ -255,14 +255,18 @@ describe("getCachedWindowTitle", () => {
 })
 
 describe("captureStartupWindowId", () => {
-  test("does not set env var when kde jump back is unsupported", () => {
+  test("does not set env var when kde jump back is unsupported", async () => {
     const original = process.env.OPENCODE_NOTIFIER_WINDOW_ID
+    const originalWtSession = process.env.WT_SESSION
     delete process.env.OPENCODE_NOTIFIER_WINDOW_ID
+    delete process.env.WT_SESSION
 
     try {
-      captureStartupWindowId()
+      await captureStartupWindowId()
       expect(process.env.OPENCODE_NOTIFIER_WINDOW_ID).toBeUndefined()
     } finally {
+      if (originalWtSession === undefined) delete process.env.WT_SESSION
+      else process.env.WT_SESSION = originalWtSession
       if (original) {
         process.env.OPENCODE_NOTIFIER_WINDOW_ID = original
       } else {
