@@ -46,7 +46,7 @@ export function decideWindowsFocus(facts: WindowsFocusFacts): WindowsFocusDecisi
   return { focused: facts.foreground === host.windows[0], reason: `host ${host.name}` }
 }
 
-function isHandle(value: unknown): value is number {
+export function isHandle(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
 }
 

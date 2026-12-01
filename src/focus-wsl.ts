@@ -1,5 +1,5 @@
 import { execFile } from "child_process"
-import type { WindowsFocusDecision } from "./focus-windows"
+import { isHandle, type WindowsFocusDecision } from "./focus-windows"
 
 export interface WslTerminalWindow {
   handle: number
@@ -14,15 +14,23 @@ export interface WslFocusFacts {
 export function parseWslFocusFacts(output: string | null): WslFocusFacts | null {
   const line = output?.split(/\r?\n/).map(value => value.trim()).find(value => value.startsWith("{"))
   if (!line) return null
+  let value: unknown
   try {
-    const facts = JSON.parse(line)
-    const positiveInteger = (value: unknown) => typeof value === "number" && Number.isSafeInteger(value) && value > 0
-    if (!facts || !Number.isSafeInteger(facts.foreground) || facts.foreground < 0 || !Array.isArray(facts.windows)) return null
-    if (!facts.windows.every((window: WslTerminalWindow | null) => window && positiveInteger(window.handle) && positiveInteger(window.pid))) return null
-    return { foreground: facts.foreground, windows: facts.windows }
+    value = JSON.parse(line)
   } catch {
     return null
   }
+  if (typeof value !== "object" || value === null) return null
+  const { foreground, windows } = value as Record<string, unknown>
+  if (!isHandle(foreground) || !Array.isArray(windows)) return null
+  const parsed: WslTerminalWindow[] = []
+  for (const entry of windows) {
+    if (typeof entry !== "object" || entry === null) return null
+    const { handle, pid } = entry as Record<string, unknown>
+    if (!isHandle(handle) || !isHandle(pid) || handle === 0 || pid === 0) return null
+    parsed.push({ handle, pid })
+  }
+  return { foreground, windows: parsed }
 }
 
 export function chooseWslTerminalWindow(facts: WslFocusFacts): WslTerminalWindow | null {

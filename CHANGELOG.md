@@ -6,7 +6,15 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
-- On WSL in Windows Terminal, `suppressWhenFocused` now checks the captured Windows terminal window instead of Linux desktop focus, keeping V1 and V2 terminal alerts silent while that window is focused and delivering them when another window is in front.
+- On WSL in Windows Terminal, `suppressWhenFocused` now checks whether the Windows Terminal window OpenCode started in is in front, instead of Linux desktop focus (#156; issue #155).
+
+### Upgrade notes
+
+- Only WSL sessions in Windows Terminal change: alerts now stay silent while that terminal window is focused, as `suppressWhenFocused` (on by default) already does on other platforms. Detection is per window, not per tab.
+
+### Contributors
+
+- Thanks to @Nicholas-hosein-pw for reporting and fixing WSL focus suppression in #156.
 
 ## [1.2.0] - 2026-11-26
 
