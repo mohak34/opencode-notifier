@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.3.0-beta.0] - 2026-12-01
+
 ### Fixed
 
 - On WSL in Windows Terminal, `suppressWhenFocused` now checks whether the Windows Terminal window OpenCode started in is in front, instead of Linux desktop focus (#156; issue #155).
