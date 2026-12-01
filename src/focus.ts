@@ -962,7 +962,8 @@ let startupWindowCapture: Promise<void> | undefined
 
 export async function captureStartupWindowId(): Promise<void> {
   if (process.platform === "linux" && isWsl && process.env.WT_SESSION) {
-    if (!process.env.SSH_CONNECTION && !process.env.SSH_TTY) await captureWslTerminalWindow()
+    // PowerShell can take seconds, so capture in the background; focus fails open until it finishes.
+    if (!process.env.SSH_CONNECTION && !process.env.SSH_TTY) void captureWslTerminalWindow()
     return
   }
   if (process.platform !== "linux" || !process.env.KDE_SESSION_VERSION) return

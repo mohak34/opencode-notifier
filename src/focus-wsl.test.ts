@@ -84,18 +84,20 @@ test.skipIf(process.platform !== "linux")("WSL routing captures once and checks 
   expect(await runFocus(`
     await focus.captureStartupWindowId()
     console.log(await focus.isTerminalFocused())
+    await wsl.captureWslTerminalWindow()
+    console.log(await focus.isTerminalFocused())
     facts.foreground = 200
     console.log(await focus.isTerminalFocused())
     await focus.captureStartupWindowId()
     facts.foreground = 100
     console.log(await focus.isTerminalFocused(), calls)
-  `)).toBe("true\nfalse\ntrue 4")
+  `)).toBe("false\ntrue\nfalse\ntrue 4")
 })
 
 test.skipIf(process.platform !== "linux")("ambiguous startup does not recapture another terminal at event time", async () => {
   expect(await runFocus(`
     facts.foreground = 999
-    await focus.captureStartupWindowId()
+    await focus.captureStartupWindowId(); await wsl.captureWslTerminalWindow()
     facts.foreground = 100
     console.log(await focus.isTerminalFocused(), calls)
   `)).toBe("false 1")
@@ -104,12 +106,12 @@ test.skipIf(process.platform !== "linux")("ambiguous startup does not recapture 
 test.skipIf(process.platform !== "linux")("failed startup and failed or malformed later probes fail open", async () => {
   expect(await runFocus(`
     probeError = true
-    await focus.captureStartupWindowId()
+    await focus.captureStartupWindowId(); await wsl.captureWslTerminalWindow()
     probeError = false
     console.log(await focus.isTerminalFocused(), calls)
   `)).toBe("false 1")
   expect(await runFocus(`
-    await focus.captureStartupWindowId()
+    await focus.captureStartupWindowId(); await wsl.captureWslTerminalWindow()
     probeError = true
     console.log(await focus.isTerminalFocused())
     probeError = false
@@ -145,7 +147,7 @@ test.skipIf(process.platform !== "linux")("a Windows-focused terminal still resp
   for (const env of [{ TMUX: "fixture", TMUX_PANE: "%1" }, { WEZTERM_PANE: "1" },
     { ZELLIJ_SESSION_NAME: "fixture", ZELLIJ_PANE_ID: "1" }]) {
     expect(await runFocus(`
-      await focus.captureStartupWindowId()
+      await focus.captureStartupWindowId(); await wsl.captureWslTerminalWindow()
       paneOutput = ""
       console.log(await focus.isTerminalFocused(), calls)
     `, env)).toBe("false 1")
