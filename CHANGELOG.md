@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- On WSL in Windows Terminal, `suppressWhenFocused` now checks the captured Windows terminal window instead of Linux desktop focus, keeping V1 and V2 terminal alerts silent while that window is focused and delivering them when another window is in front.
+
 ## [1.2.0] - 2026-11-26
 
 ### Added

@@ -107,7 +107,7 @@ export async function handleEvent(
 ): Promise<void> {
   // Focus is only queried when some channel cares about it.
   const focusChannels = config.suppressWhenFocused === true ? CHANNELS : config.suppressWhenFocused || []
-  const muted = new Set<Channel>(focusChannels.length > 0 && isTerminalFocused() ? focusChannels : [])
+  const muted = new Set<Channel>(focusChannels.length > 0 && await isTerminalFocused() ? focusChannels : [])
   if (muted.size === CHANNELS.length) {
     return
   }

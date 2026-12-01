@@ -2,6 +2,8 @@ import { execFile, execFileSync, execSync } from "child_process"
 import { accessSync, constants, readFileSync, statSync } from "fs"
 import { delimiter, join } from "path"
 import { getWindowsFocus } from "./focus-windows"
+import isWsl from "is-wsl"
+import { captureWslTerminalWindow, getWslFocus } from "./focus-wsl"
 
 const LINUX_TERMINAL_APPS = new Set<string>([
   "ghostty",
@@ -605,7 +607,7 @@ function isWezTermPaneActive(): boolean {
   return focusedPaneId === weztermPane
 }
 
-export function isTerminalFocused(): boolean {
+export function isTerminalFocused(): boolean | Promise<boolean> {
   try {
     const zellijPaneActive = process.env.ZELLIJ_SESSION_NAME || process.env.ZELLIJ_PANE_ID ? isZellijPaneActive() : null
     if (zellijPaneActive === false) return false
@@ -624,6 +626,16 @@ export function isTerminalFocused(): boolean {
     }
 
     if (process.platform === "win32") return isWindowsHostFocused()
+
+    if (process.platform === "linux" && isWsl && process.env.WT_SESSION) {
+      // A Windows window is not evidence of a remote SSH client's focus.
+      if (process.env.SSH_CONNECTION || process.env.SSH_TTY) return false
+      if (!isWezTermPaneActive() || (process.env.TMUX && !isTmuxPaneActive())) return false
+      return getWslFocus().then(({ focused, reason }) => {
+        debugFocusState(`WSL focus: ${reason} focused=${focused}`)
+        return focused
+      }).catch(() => false)
+    }
 
     // An unresolved KDE host must not let a focused tmux or Zellij pane stand in for desktop focus.
     if (!cachedWindowId && isKDEJumpBackSupported()) {
@@ -949,6 +961,10 @@ function focusLinuxWindowNiri(windowId: string): void {
 let startupWindowCapture: Promise<void> | undefined
 
 export async function captureStartupWindowId(): Promise<void> {
+  if (process.platform === "linux" && isWsl && process.env.WT_SESSION) {
+    if (!process.env.SSH_CONNECTION && !process.env.SSH_TTY) await captureWslTerminalWindow()
+    return
+  }
   if (process.platform !== "linux" || !process.env.KDE_SESSION_VERSION) return
   startupWindowCapture ??= (async () => {
     cachedKDEJumpBackSupport = await execFileAsync("kdotool", ["--help"], 1000) !== null
