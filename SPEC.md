@@ -35,7 +35,7 @@ On V2 one server can feed several clients. Each client and the server plugin han
 
 ## Suppression
 
-An event is delivered on a channel only if every check passes, in this order:
+An event is delivered on a channel only if every check passes. The numbering groups the checks; it is not the order the code runs them in.
 
 1. The event and channel are enabled in config.
 2. `complete` and `subagent_complete`: the session ran longer than `minDuration`.

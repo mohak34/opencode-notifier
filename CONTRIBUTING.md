@@ -24,8 +24,9 @@ To try your build in OpenCode, use a throwaway notifier config through `OPENCODE
 
   ```bash
   shim=$(mktemp -d) &&
-    echo "export { default } from \"$PWD/dist/index.js\"" > "$shim/index.js" &&
-    echo "export { default } from \"$PWD/dist/tui.js\"" > "$shim/tui.js" &&
+    for name in index tui; do
+      bun -e 'console.log(`export { default } from ${JSON.stringify(process.argv[1])}`)' "$PWD/dist/$name.js" > "$shim/$name.js"
+    done &&
     echo "file://$shim"
   ```
 
