@@ -4,12 +4,20 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-## [1.3.1-beta.0] - 2026-12-03
+## [1.3.1] - 2026-12-03
 
 ### Fixed
 
 - A tmux session started locally and attached over SSH no longer counts as focused, so `suppressWhenFocused` stops muting alerts meant for the remote user (issue #150).
 - On OpenCode 2, a terminal whose only enabled channel is a sound at volume 0 no longer takes the event from another terminal that would alert (issue #150).
+
+### Upgrade notes
+
+- Nothing changes unless you use tmux over SSH or an OpenCode 2 terminal with a sound at volume 0 as its only channel. `1.3.1` and `1.3.1-beta.0` contain the same implementation and differ only in the package version.
+
+## [1.3.1-beta.0] - 2026-12-03
+
+Same implementation as v1.3.1, with the prerelease package version for npm's `beta` dist-tag.
 
 ## [1.3.0] - 2026-12-03
 
