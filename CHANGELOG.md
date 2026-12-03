@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-## [1.3.0-beta.0] - 2026-12-01
+## [1.3.0] - 2026-12-03
 
 ### Fixed
 
@@ -13,10 +13,15 @@ All notable changes to this project will be documented in this file.
 ### Upgrade notes
 
 - Only WSL sessions in Windows Terminal change: alerts now stay silent while that terminal window is focused, as `suppressWhenFocused` (on by default) already does on other platforms. Detection is per window, not per tab.
+- `1.3.0` and `1.3.0-beta.0` contain the same implementation and differ only in the package version. The reporter tested the original fix on WSL; the final build is untested on WSL.
 
 ### Contributors
 
 - Thanks to @Nicholas-hosein-pw for reporting and fixing WSL focus suppression in #156.
+
+## [1.3.0-beta.0] - 2026-12-01
+
+Same implementation as v1.3.0, with the prerelease package version for npm's `beta` dist-tag.
 
 ## [1.2.0] - 2026-11-26
 
