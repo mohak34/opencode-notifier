@@ -7,6 +7,7 @@ All notable changes to this project will be documented in this file.
 ### Fixed
 
 - A tmux session started locally and attached over SSH no longer counts as focused, so `suppressWhenFocused` stops muting alerts meant for the remote user (issue #150).
+- On OpenCode 2, a terminal whose only enabled channel is a sound at volume 0 no longer takes the event from another terminal that would alert (issue #150).
 
 ## [1.3.0] - 2026-12-03
 
