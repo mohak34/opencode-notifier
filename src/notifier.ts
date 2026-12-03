@@ -190,6 +190,7 @@ export function createNotifier(access: SessionAccess, directory: string, deliver
     if (info.isChild) children.add(sessionID)
     const current = config()
     if (!info.isChild && current.deferCompleteUntilChildrenIdle && hasRunningChildren(sessionID)) {
+      if (!deliversAny(current, "complete")) return
       // Expiry drops the pending alert; it must not claim completion while work is still active.
       const timer = setTimeout(() => drop(sessionID), current.deferredCompleteTimeout)
       timer.unref()
