@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- A tmux session started locally and attached over SSH no longer counts as focused, so `suppressWhenFocused` stops muting alerts meant for the remote user (issue #150).
+
 ## [1.3.0] - 2026-12-03
 
 ### Fixed

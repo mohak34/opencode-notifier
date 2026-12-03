@@ -597,6 +597,15 @@ function isTmuxPaneActive(): boolean {
   return isTmuxPaneFocused(tmuxPane, result)
 }
 
+// A tmux server keeps the environment it started with, so a session started locally and attached
+// over SSH has no SSH variables in this process. tmux records the last attaching client's instead.
+function isSshSession(): boolean {
+  if (process.env.SSH_CONNECTION || process.env.SSH_TTY) return true
+  if (!process.env.TMUX) return false
+  const variable = execFileWithTimeout("tmux", ["show-environment", "-t", process.env.TMUX_PANE ?? "", "SSH_CONNECTION"])
+  return variable?.startsWith("SSH_CONNECTION=") ?? false
+}
+
 function isWezTermPaneActive(): boolean {
   const weztermPane = process.env.WEZTERM_PANE ?? null
   if (!weztermPane) return true
@@ -629,7 +638,7 @@ export function isTerminalFocused(): boolean | Promise<boolean> {
 
     if (process.platform === "linux" && isWsl && process.env.WT_SESSION) {
       // A Windows window is not evidence of a remote SSH client's focus.
-      if (process.env.SSH_CONNECTION || process.env.SSH_TTY) return false
+      if (isSshSession()) return false
       if (!isWezTermPaneActive() || (process.env.TMUX && !isTmuxPaneActive())) return false
       return getWslFocus().then(({ focused, reason }) => {
         debugFocusState(`WSL focus: ${reason} focused=${focused}`)
@@ -642,7 +651,7 @@ export function isTerminalFocused(): boolean | Promise<boolean> {
       debugFocusState("linux focus: KDE originating window is unknown, notifying")
       return false
     }
-    const ssh = !!(process.env.SSH_CONNECTION || process.env.SSH_TTY)
+    const ssh = !cachedWindowId && isSshSession()
     const tmuxPaneActive = process.env.TMUX ? isTmuxPaneActive() : null
     const currentWindowId = getActiveWindowId()
     const focused = isLinuxTerminalFocused({
@@ -963,7 +972,7 @@ let startupWindowCapture: Promise<void> | undefined
 export async function captureStartupWindowId(): Promise<void> {
   if (process.platform === "linux" && isWsl && process.env.WT_SESSION) {
     // PowerShell can take seconds, so capture in the background; focus fails open until it finishes.
-    if (!process.env.SSH_CONNECTION && !process.env.SSH_TTY) void captureWslTerminalWindow()
+    if (!isSshSession()) void captureWslTerminalWindow()
     return
   }
   if (process.platform !== "linux" || !process.env.KDE_SESSION_VERSION) return
