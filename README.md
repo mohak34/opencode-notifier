@@ -1,6 +1,6 @@
 # opencode-notifier
 
-OpenCode plugin that plays sounds and sends system notifications when permission is needed, generation completes, errors occur, or the question tool is invoked. Works on macOS, Linux, and Windows.
+OpenCode plugin that tells you when a session needs you: it plays a sound, shows a desktop popup, rings the terminal bell, or runs your own command. It fires when OpenCode asks for permission, finishes, hits an error, or asks a question. Works on macOS, Linux, and Windows.
 
 ## Quick Start
 
@@ -20,19 +20,22 @@ For OpenCode 2, use `plugins`:
 }
 ```
 
-Restart OpenCode. The package contains both implementations; you do not select a version manually. V2 loads the package's terminal component automatically in the interactive CLI.
+Restart OpenCode. The same package works on both versions; it picks the right code on its own.
 
 ### OpenCode 2 delivery
 
-Sounds, desktop popups, terminal bells, Ghostty notifications, and focus detection run in the terminal client. Custom commands run once per event on the server, including when no terminal is open. This uses the existing `command` configuration; no external notification service is bundled.
+OpenCode 2 splits the work in two:
 
-With a remote server, put sound and popup settings on your local computer and custom-command settings on the server. Event-command script paths refer to the server's filesystem. Click-command paths refer to the computer displaying the notification. Focus suppression applies to local alerts, not server commands. Each attached terminal receives alerts for its project. On one computer, clients with the session's family open in a tab or current route take priority over unrelated clients in the same project. If several eligible clients have it open, only the first to claim the event alerts. If none have it open, an eligible client still alerts after a brief fallback grace; terminals on other computers each alert.
+- **The terminal** you run OpenCode in plays sounds, shows popups, rings the bell, and checks whether you are looking at it (focus detection).
+- **The server** runs your custom `command`, once per event, even when no terminal is open.
 
-Clients publish their open-session IDs in private temporary files, refreshed once per second and removed on disposal. Dead processes and presence older than five seconds are ignored. If the registry or client-local UI APIs are unavailable, alerts fail open through the existing event claim.
+If the server runs on another machine, put sound and popup settings in the config on your own computer, and `command` settings in the config on the server. Paths in `command` point at files on the server. Paths in `onClickCommand` point at files on the computer that shows the popup. Focus detection only affects the terminal's alerts, never server commands.
 
-`opencode run` and Desktop/Web clients do not load this terminal component, so they receive no plugin sound, popup, or bell. Server commands still run. V1 delivery and its `enableOnDesktop` behavior are unchanged.
+With several terminals open on one computer, only one of them alerts for each event, so you don't hear the same sound twice. A terminal that has the session open in a tab wins. If none has it open, one terminal in the same project alerts after a short wait. Terminals on other computers each alert on their own. To coordinate, terminals write small private files to the temp folder listing the sessions they have open. If that fails, every terminal alerts.
 
-V2 already includes a notification plugin. To avoid duplicate built-in alerts, add `"-opencode.notifications"` to the existing `plugins` list in `~/.config/opencode/cli.json`:
+`opencode run` and the Desktop and Web apps do not load the terminal part, so they get no sound, popup, or bell from this plugin. Server commands still run there. None of this changes OpenCode 1.
+
+OpenCode 2 already includes a notification plugin. To avoid duplicate built-in alerts, add `"-opencode.notifications"` to the existing `plugins` list in `~/.config/opencode/cli.json`:
 
 ```json
 {
@@ -40,18 +43,37 @@ V2 already includes a notification plugin. To avoid duplicate built-in alerts, a
 }
 ```
 
-Keep any other entries in that list, with `"-opencode.notifications"` after matching enable entries such as `"*"` or `"opencode.*"`. A later enable entry can turn the built-in alerts back on. `plan_exit` remains a V1 event; V2 has no equivalent plan-ready signal, so that setting is inactive there. `client_connected` is best-effort: terminal startup for local alerts, server plugin startup for custom commands.
+Keep any other entries in that list. `"-opencode.notifications"` must come after entries that turn plugins on, such as `"*"` or `"opencode.*"`, because a later entry wins.
 
 ## What it does
 
-You'll get notified when:
+Each kind of alert is an **event**. Each event can use four **channels**: `sound`, `notification` (the popup), `bell`, and `command`.
 
-- OpenCode needs permission to run something
-- Your session finishes
-- An error happens
-- The question tool pops up
+| Event | Fires when | On by default | Built-in sound |
+| --- | --- | --- | --- |
+| `permission` | OpenCode needs your approval to run a tool | sound, popup | yes |
+| `complete` | your session finishes | sound, popup | yes |
+| `error` | a session fails | sound, popup | yes |
+| `question` | OpenCode asks you a question | sound, popup | yes |
+| `subagent_complete` | a subagent (a child session the main session started) finishes | nothing | yes |
+| `user_cancelled` | you press ESC to stop a session | nothing | no |
+| `plan_exit` | a plan is ready for review (OpenCode 1 only) | sound, popup | no |
+| `session_started` | you start a new session | sound | no |
+| `user_message` | you send a message | sound | no |
+| `client_connected` | OpenCode starts (best effort) | sound | no |
 
-There's also `subagent_complete` for when subagents finish, and `user_cancelled` for when you press ESC to abort -- both are silent by default so you don't get spammed.
+Events without a built-in sound stay silent until you give them a sound file under [Sounds](#sounds).
+
+`command` is on for every event, but it only runs once you set up [Custom commands](#custom-commands). The bell is off for every event.
+
+A few rules keep alerts from piling up:
+
+- **Permission grace.** A permission alert waits 300 ms. If the request was approved automatically in that time, nothing fires. Each request alerts at most once.
+- **One sound per second.** Two events at the same moment (say permission and complete) play one sound, not two.
+- **Same popup once.** The same popup text within one second shows once.
+- **Focus.** By default nothing fires while you are looking at the OpenCode terminal. See [Focus detection](#focus-detection).
+
+OpenCode 2 has no plan-ready signal, so `plan_exit` never fires there. `client_connected` fires when the terminal starts (for sounds and popups) or when the server starts (for commands); it does not fire on every reconnect.
 
 ## Setup by platform
 
@@ -89,7 +111,11 @@ In `opencode-notifier.json` config:
 
 ## Config file
 
-Create `~/.config/opencode/opencode-notifier.json` with this example configuration. Omitted settings use their defaults:
+Create `~/.config/opencode/opencode-notifier.json`. You only need the settings you want to change; everything you leave out uses its default. To keep the file somewhere else, set `OPENCODE_NOTIFIER_CONFIG_PATH` to its full path.
+
+If the file is not valid JSON (a missing comma, a trailing comma, a comment), the plugin silently ignores all of it and uses the defaults. If your settings seem to do nothing, check the file with a JSON validator.
+
+This example shows every setting with its default value:
 
 ```json
 {
@@ -123,6 +149,11 @@ Create `~/.config/opencode/opencode-notifier.json` with this example configurati
     "path": "/path/to/command",
     "args": ["--event", "{event}", "--message", "{message}"],
     "minDuration": 0
+  },
+  "onClickCommand": {
+    "enabled": false,
+    "path": "/path/to/command",
+    "args": ["{sessionID}"]
   },
   "events": {
     "permission": { "sound": true, "notification": true, "command": true, "bell": false },
@@ -190,7 +221,9 @@ Create `~/.config/opencode/opencode-notifier.json` with this example configurati
   "showFullPath": false,
   "showSessionTitle": false,
   "showIcon": true,
+  "customIconPath": null,
   "suppressWhenFocused": true,
+  "focusOnClick": true,
   "enableOnDesktop": false,
   "notificationSystem": "osascript",
   "suppressGhosttySound": false,
@@ -198,26 +231,29 @@ Create `~/.config/opencode/opencode-notifier.json` with this example configurati
 }
 ```
 
-- `sound` - Default sound setting, overridden by per-event settings (default: true)
-- `notification` - Default popup setting, overridden by per-event settings (default: true)
-- `bell` - Emit terminal BEL (`\x07`) on events (default: false). Behavior depends on your terminal/WM settings
-- `timeout` - Requested Linux popup duration and macOS `node-notifier` callback wait in seconds (default: 5). Popup expiry depends on the notification backend; AppleScript and Ghostty OSC ignore this setting
-- `notificationTitle` - Full popup title template (default: `null`, preserving `OpenCode (my-project)` or `OpenCode` when `showProjectName` is false). For example, `"{projectName}: {sessionTitle}"` replaces the entire title. Supports the same tokens as [Messages](#messages); `{sessionTitle}` requires `showSessionTitle: true`. A nonempty rendered title overrides `showProjectName`; omit `{projectName}` to exclude it. Empty or non-string values, and templates that become empty after interpolation, use the default title
-- `showProjectName` - Show folder name in notification title (default: true)
-- `showFullPath` - Show full absolute path instead of folder name in notification title and `{projectName}` token (default: false). When true, shows `OpenCode (/home/user/projects/myapp)` instead of `OpenCode (myapp)`
-- `showSessionTitle` - Include the session title in notification messages via `{sessionTitle}` placeholder (default: false)
-- `showIcon` - Show OpenCode icon with Windows/Linux notifications and macOS `node-notifier` (default: true). AppleScript uses the Script Editor icon
-- `customIconPath` - Path to a custom icon for notifications. Useful on WSL where Windows paths are needed (default: null)
-- `suppressWhenFocused` - Skip popups, sounds, bells, and V1 event commands when the terminal is focused (default: true). A list such as `["notification"]` skips only those channels: `"sound"`, `"notification"`, `"bell"`, `"command"`. V2 server commands are unaffected. See [Focus detection](#focus-detection) for platform details
-- `enableOnDesktop` - V1 only: run the plugin on Desktop and Web clients (default: false). V2 runs commands on the server and local alerts in its terminal component; this flag does not control V2 delivery.
-- `notificationSystem` - On macOS, select `"osascript"` or `"node-notifier"` (default: "osascript"). Select `"ghostty"` on any platform running Ghostty for native OSC 9 notifications
-- `suppressGhosttySound` - macOS only: when `true` with `notificationSystem: "ghostty"`, skips the plugin's sound to avoid duplicating macOS Notification Center's default sound (default: false)
-- `minDuration` - Suppress `complete` and `subagent_complete` notifications when session finishes faster than this many seconds (default: 0). See [Minimum duration threshold](#minimum-duration-threshold)
+- `sound` - Turn sounds on or off for every event that doesn't set its own `sound` (default: true). `subagent_complete` and `user_cancelled` ignore this and stay off unless you turn them on under [Events](#events)
+- `notification` - Same as `sound`, for popups (default: true)
+- `bell` - Same as `sound`, for the terminal bell (default: false). What a bell does (a beep, a flash, nothing) depends on your terminal
+- `timeout` - How many seconds a popup should stay up (default: 5). Linux and macOS `node-notifier` only; AppleScript and Ghostty ignore it, and some Linux notification daemons do too
+- `notificationTitle` - Your own popup title (default: `null`, which gives `OpenCode (my-project)`, or `OpenCode` when `showProjectName` is false). It replaces the whole title and can use the same placeholders as [Messages](#messages), for example `"{projectName}: {sessionTitle}"`. `{sessionTitle}` stays empty unless `showSessionTitle` is true. If the title comes out empty, the default is used
+- `showProjectName` - Put the project folder name in the popup title (default: true)
+- `showFullPath` - Use the full folder path instead of just the folder name, in the title and in `{projectName}` (default: false). `OpenCode (/home/user/projects/myapp)` instead of `OpenCode (myapp)`
+- `showSessionTitle` - Fill in `{sessionTitle}` in messages with the session's title (default: false, so it stays empty)
+- `showIcon` - Show the OpenCode icon in popups on Windows, Linux, and macOS `node-notifier` (default: true). The default macOS popup always shows the Script Editor icon
+- `customIconPath` - Path to your own popup icon (default: null). Useful on WSL, which needs a Windows path
+- `suppressWhenFocused` - Skip alerts while you are looking at the OpenCode terminal (default: true). Use a list such as `["notification"]` to skip only some channels. See [Focus detection](#focus-detection)
+- `focusOnClick` - Offer a button on the popup that brings the OpenCode terminal back to the front, on KDE and GNOME (default: true). See [Jump back to terminal](#linux-jump-back-to-terminal-from-notification)
+- `enableOnDesktop` - OpenCode 1 only: also alert when using the Desktop or Web app (default: false). Has no effect on OpenCode 2
+- `notificationSystem` - How popups are shown. On macOS pick `"osascript"` (default) or `"node-notifier"`. On any platform pick `"ghostty"` to use the Ghostty terminal's own popups. See [macOS](#macos-pick-your-notification-style) and [Ghostty](#ghostty-notifications)
+- `suppressGhosttySound` - macOS only: with `notificationSystem: "ghostty"`, skip the plugin's sound, because macOS already plays one with each Ghostty popup (default: false)
+- `minDuration` - Skip `complete` and `subagent_complete` alerts for sessions shorter than this many seconds (default: 0, never skip). See [Minimum duration threshold](#minimum-duration-threshold)
 - `deferCompleteUntilChildrenIdle` - Hold the `complete` alert while the session's subagents are still running, so you get one alert after the final answer instead of one each time it waits (default: false). See [Completion with child sessions](#completion-with-child-sessions)
-- `deferredCompleteTimeout` - Longest wait for subagents in milliseconds before a held `complete` alert is dropped (default: 900000)
-- `linux.grouping` - Linux only: replace notifications in-place instead of stacking (default: false). Actionable popups use D-Bus; plain popups require `notify-send` 0.8+
-- `windows.appID` - Windows and WSL only: AppUserModelID the toast is sent as (default: `"opencode"`)
-- `windows.scenario` - Windows and WSL only: `"default"` shows a normal banner, `"reminder"` keeps the toast on screen until the user dismisses it (default: `"default"`). Reminder toasts do not run `focusOnClick` or `onClickCommand`. If PowerShell cannot show the reminder within five seconds, the plugin falls back to a normal toast. Windows drops reminders from an unregistered `windows.appID`, so the plugin adds a missing one under `HKCU\Software\Classes\AppUserModelId` with the name `OpenCode` and the icon, leaves an existing one alone, and never removes it. Untested on WSL
+- `deferredCompleteTimeout` - Longest wait for subagents, in milliseconds, before a held `complete` alert is dropped (default: 900000, 15 minutes)
+- `command` - Run your own program on each event (default: off). See [Custom commands](#custom-commands)
+- `onClickCommand` - Run your own program when you click a popup (default: off). See [Run a command when clicking a notification](#run-a-command-when-clicking-a-notification)
+- `linux.grouping` - Linux only: each new popup replaces the last one instead of stacking up (default: false). See [Notification grouping](#linux-notification-grouping)
+- `windows.appID` - Windows and WSL only: the app name Windows shows the popup under (default: `"opencode"`)
+- `windows.scenario` - Windows and WSL only: `"default"` shows a normal popup that disappears; `"reminder"` keeps it on screen until you close it (default: `"default"`). Clicking a reminder does nothing: no `focusOnClick`, no `onClickCommand`. If a reminder can't be shown within five seconds, you get a normal popup instead. Windows only shows reminders from a registered app, so the plugin registers `windows.appID` under `HKCU\Software\Classes\AppUserModelId` the first time, if it isn't there yet. It never changes or removes an existing entry. Untested on WSL
 
 ### Events
 
@@ -240,15 +276,13 @@ Control each event separately:
 }
 ```
 
-`user_cancelled` fires when you press ESC to abort a session. It's silent by default so intentional cancellations don't trigger error alerts. Set `sound` or `notification` to `true` if you want confirmation when cancelling.
+What each event means is in the table under [What it does](#what-it-does). Any channel you leave out of an event uses the matching global setting (`sound`, `notification`, `bell`). `subagent_complete` and `user_cancelled` are the exception: they stay quiet whatever the global settings say, until you turn their channels on here.
 
-`session_started` fires when a new top-level session is created. `user_message` fires when a user message is submitted in a top-level session. `client_connected` is best-effort. On V1 it fires shortly after plugin initialization. On V2, terminal initialization triggers local alerts and server plugin initialization triggers the custom command; it does not track every client reconnection.
+`command` decides whether your [custom command](#custom-commands) runs for that event. Set it to `false` to skip the command for one event and keep it for the rest.
 
-The `command` property controls whether the custom command (see [Custom commands](#custom-commands)) runs for that event. Defaults to `true` for all events. Set it to `false` to suppress the command for specific events without disabling it globally.
+To check what the `bell` does in your terminal, run `printf '\a'`.
 
-`bell` is terminal-driven and may be audible, visual, both, or ignored depending on your terminal setup. Quick check: `printf '\a'`.
-
-Boolean shorthand sets `sound`, `notification`, and `command` together. It preserves the inherited `bell` setting:
+`true` or `false` instead of an object sets `sound`, `notification`, and `command` together, and leaves `bell` alone:
 
 ```json
 {
@@ -258,7 +292,7 @@ Boolean shorthand sets `sound`, `notification`, and `command` together. It prese
 }
 ```
 
-If global bells are enabled, use an explicit object to disable every channel: `"complete": { "sound": false, "notification": false, "command": false, "bell": false }`.
+If you turned the bell on globally, spell out every channel to silence an event completely: `"complete": { "sound": false, "notification": false, "command": false, "bell": false }`.
 
 ### Messages
 
@@ -281,19 +315,17 @@ Customize the notification text:
 }
 ```
 
-Messages support placeholder tokens that get replaced with actual values:
+Words in braces are placeholders, filled in when the alert fires:
 
-- `{sessionTitle}` - The title/summary of the current session (e.g. "Fix login bug")
-- `{agentName}` - V2 native child-session agent name, with the `(@name subagent)` title suffix as a fallback. V1 uses the title suffix. Empty when no agent name is available
+- `{sessionTitle}` - The session's title, e.g. "Fix login bug". Empty unless `showSessionTitle` is true
+- `{agentName}` - The subagent's name, e.g. `explore`. Empty for normal sessions
 - `{projectName}` - The project folder name
-- `{timestamp}` - Current time in `HH:MM:SS` format (e.g. "14:30:05")
-- `{turn}` - Notification counter that persists across restarts in `opencode-notifier-state.json` beside the notifier configuration. V2 terminal and server processes can have separate counters; they are not synchronized across machines
+- `{timestamp}` - The current time as `HH:MM:SS`, e.g. "14:30:05"
+- `{turn}` - A running count of alerts. It survives restarts, stored in `opencode-notifier-state.json` next to your config file. On OpenCode 2 the terminal and the server each keep their own count
 
-When `showSessionTitle` is `false`, `{sessionTitle}` is replaced with an empty string. Any trailing separators (`: `, `-`, `|`) are automatically cleaned up when a placeholder resolves to empty.
+If a placeholder comes out empty, a dangling `:`, `-`, or `|` at the end of the message is removed, so `"Session has finished: {sessionTitle}"` becomes `Session has finished`.
 
-To disable session titles in messages without changing `showSessionTitle`, just remove the `{sessionTitle}` placeholder from your custom messages.
-
-The `{timestamp}` and `{turn}` placeholders also work in custom command args.
+All of these also work in [custom command](#custom-commands) arguments.
 
 ### Sounds
 
@@ -316,13 +348,11 @@ Use your own sound files:
 }
 ```
 
-Platform notes:
-
-- macOS: .wav or .mp3 files work
-- Linux: Format support depends on the player. For MP3, use a capable player such as `mpv` or `ffplay`; `aplay` does not decode MP3
-- Windows: Only .wav files work
-- If file doesn't exist, falls back to bundled sound
-- Keep custom sounds outside OpenCode's cache (`~/.cache/opencode`). The cache path changes between plugin versions and between OpenCode 1 and 2, so a path into it stops working after an update
+- macOS: `.wav` and `.mp3` work
+- Linux: depends on the player. `.mp3` needs `mpv` or `ffplay`; `aplay` only plays `.wav`
+- Windows: only `.wav` works
+- If the file doesn't exist, the built-in sound plays instead. Only `permission`, `complete`, `error`, `question`, and `subagent_complete` have a built-in sound; the other events stay silent
+- Keep your sound files outside OpenCode's cache (`~/.cache/opencode`). That folder changes with each plugin update, so a path into it breaks
 
 ### Volumes
 
@@ -345,13 +375,12 @@ Set per-event volume from `0` to `1`:
 }
 ```
 
-- On players that support volume control, `0` = mute and `1` = full volume
-- Values outside `0..1` are clamped automatically
-- `0` skips playback on every platform. Otherwise Windows playback and Linux `aplay` ignore volume settings. For reliable muting, set `sound` to `false` and remove any per-event `sound: true` overrides, or disable sound for each event
+- `0` is mute and `1` is full volume. Values below `0` count as `0`, above `1` as `1`
+- `0` mutes on every platform. Any other value is ignored on Windows and by Linux `aplay`, which always play at full volume
 
 ### Custom commands
 
-`command` runs a script when an event occurs. On V2 this runs on the server, even without a terminal attached. Use `{event}`, `{message}`, `{sessionTitle}`, `{sessionID}`, `{agentName}`, `{projectName}`, `{timestamp}`, and `{turn}` as placeholders:
+`command` runs a program of your choice on each event. On OpenCode 2 it runs on the server, even with no terminal open. Placeholders work in `args`:
 
 ```json
 {
@@ -364,23 +393,18 @@ Set per-event volume from `0` to `1`:
 }
 ```
 
-- `enabled` - Turn command on/off
-- `path` - Path to your script/executable
-- `args` - Arguments to pass, can use `{event}`, `{message}`, `{sessionTitle}`, `{sessionID}`, `{agentName}`, `{projectName}`, `{timestamp}`, and `{turn}` tokens
-- `minDuration` - Skip if response was quick, avoids spam (seconds)
+- `enabled` - Turn the command on (default: false)
+- `path` - The program or script to run
+- `args` - Arguments to pass. Can use `{event}`, `{message}`, `{sessionID}`, and every placeholder from [Messages](#messages)
+- `minDuration` - Skip the command when the session has been working for fewer than this many seconds (default: 0). Unlike the top-level `minDuration`, this covers every session event (permission, error, question, ...), not only completions. `session_started` and `user_message` always run
 
-`{sessionID}` is the ID of the session that triggered the event (e.g. `ses_0048b8aa...`), so a script can tell concurrent sessions in the same project apart. It is empty for events without a session, such as `client_connected`.
+`{event}` is the event name, such as `complete`. `{message}` is the finished message text. `{sessionID}` is the session's ID (e.g. `ses_0048b8aa...`), so a script can tell two sessions in the same project apart; it is empty for `client_connected`.
 
-Token values are passed as argv values and are not shell-escaped for use inside
-script source. Do not put `{message}`, `{sessionTitle}`, or other dynamic tokens
-inside a `sh -c`, `bash -c`, `powershell -Command`, or similar script string.
-Use a wrapper script and pass the tokens as separate arguments instead.
-Custom commands run with the same user permissions as OpenCode, so only enable
-scripts you trust.
+Each argument reaches your program as-is, with no shell in between. Never put a placeholder inside a shell one-liner such as `sh -c "notify {message}"`: a session title with quotes or `$(...)` in it would run as code. Write a small script instead and pass placeholders as their own arguments, as in the example below. The command runs as your user, so only point it at scripts you trust.
 
 #### Run a command when clicking a notification
 
-`onClickCommand` runs locally when you activate a notification, separately from the event-time `command`. It is disabled by default. It accepts `enabled`, `path`, and `args` with the same placeholders. The arguments keep the originating notification's session context, even if you switch sessions before clicking.
+`onClickCommand` runs a program when you click a popup. It is separate from `command` and off by default. It takes `enabled`, `path`, and `args` with the same placeholders, filled in from the session that raised the popup, even if you switched sessions before clicking.
 
 ```json
 {
@@ -393,9 +417,16 @@ scripts you trust.
 }
 ```
 
-On Linux, use the explicit **Run command** action button; popup body clicks are not reliably delivered. The notification daemon must support actions. Actionable popups use a persistent D-Bus connection, so clicks remain available until the daemon closes the notification, including when hovering extends its lifetime. Windows default toasts and macOS `node-notifier` deliver their activation callback; Windows `reminder` toasts, AppleScript and Ghostty OSC notifications do not support this command.
+Where clicks work:
 
-`focusOnClick` defaults to `true` and enables the built-in KDE/GNOME jump-back when available. On V2, jump-back also selects the completed session in the delivering client, using its tab or session route. Set it to `false` for a script-only action. When both are enabled, clicking runs your script and focuses the terminal. On V2, configure click commands in the local terminal's configuration and event commands on the server. `events.<event>.command` controls event commands only; a click command is available for any enabled popup.
+- **Linux:** press the **Run command** button on the popup. Clicking the popup body doesn't reliably work. Your notification daemon must support buttons. The button keeps working until the popup closes.
+- **Windows:** normal popups work. `reminder` popups don't.
+- **macOS:** only with `notificationSystem: "node-notifier"`. The default AppleScript popups don't.
+- **Ghostty** popups don't support clicks.
+
+`focusOnClick` (on by default) adds a **Jump to terminal** button on KDE and GNOME. On OpenCode 2 it also switches the terminal to the session that raised the popup. With both on, a click runs your program and brings the terminal forward. Set `focusOnClick` to `false` if you only want your program.
+
+On OpenCode 2, put `onClickCommand` in the config on your own computer, not the server. `events.<event>.command` does not affect it; it works for any popup.
 
 #### Example: Log events to a file
 
@@ -472,11 +503,11 @@ tmux source-file ~/.tmux.conf
 
 ## Focus detection
 
-When `suppressWhenFocused` is `true` (the default), popups, sounds, bells, and V1 event commands are skipped when the terminal running OpenCode is focused. Supported terminal and multiplexer pane checks also apply. Over SSH on Linux, when no desktop window can be checked, an active tmux or Zellij pane does not count as focused, because it cannot tell whether your local terminal is in front; alerts are delivered. V2 server event commands run independently of local focus.
+By default (`suppressWhenFocused: true`) the plugin stays quiet while the OpenCode terminal is the window in front, because you can already see it. Sounds, popups, bells and, on OpenCode 1, commands are skipped. Inside tmux, WezTerm, or Zellij it also checks that the OpenCode pane is the active one. On OpenCode 2, server commands always run.
 
-On macOS, focus detection reads the app name from either the `lsappinfo` name=value output or its multiline application report. If no valid name can be extracted, it falls back to AppleScript (`System Events`). Failed queries keep notifications enabled.
+When the plugin can't tell which window is in front, it alerts. A missed alert is worse than an extra one. Over SSH on Linux, an active tmux or Zellij pane doesn't count as "in front", since the plugin can't see your local screen.
 
-To disable this and always get notified:
+To always get alerts:
 
 ```json
 {
@@ -492,7 +523,7 @@ To skip only some channels while focused, list them. This keeps sounds but hides
 }
 ```
 
-Valid entries are `"sound"`, `"notification"`, `"bell"`, and `"command"`. Unknown entries are ignored. An empty list behaves like `false`. `"command"` applies to V1 event commands only.
+Valid entries are `"sound"`, `"notification"`, `"bell"`, and `"command"`. Others are ignored. An empty list is the same as `false`. `"command"` only matters on OpenCode 1.
 
 ### Platform support
 
@@ -509,27 +540,27 @@ Valid entries are `"sound"`, `"notification"`, `"bell"`, and `"command"`. Unknow
 | Windows                                  | Foreground window vs. OpenCode's console owner, via PowerShell | None | Untested |
 | WSL / Windows Terminal                   | Foreground Windows window vs. captured terminal window | `powershell.exe`, `WT_SESSION` | Untested |
 
-**GNOME Wayland**: Focus detection first tries the optional Shell extension described under [Jump back to terminal](#linux-jump-back-to-terminal-from-notification), then falls back to the accessibility bus. Without the extension, restricted Shell APIs and XWayland tools such as `xdotool` cannot provide the native Wayland window identity used here. The AT-SPI fallback selects the terminal window with its `ACTIVE` state bit set. Ghostty is matched by its `/com/mitchellh/ghostty` AT-SPI path, other terminals by app name, including the `gnome-terminal-server` alias. AT-SPI window identity is `bus@path` since paths repeat across processes. This fallback was verified on Ubuntu 26.04.1 LTS + GNOME Shell 50.1 + Ghostty 1.3.0; the new Shell bridge still needs live desktop validation. With several terminal windows open, suppression compares against the window that was active at startup. Set `OPENCODE_NOTIFIER_DEBUG=1` to log the focus backend decision.
+With several terminal windows open, the plugin remembers the one that was in front when OpenCode started. Start OpenCode with its own window focused. Set `OPENCODE_NOTIFIER_DEBUG=1` to print why each alert was skipped or sent.
 
-**Windows**: Alerts are suppressed only when the window hosting OpenCode is provably in front. Windows Terminal and the classic console are matched by window handle, so another terminal window or any other app does not suppress alerts. For hosts that do not own their console window, such as VS Code, WezTerm, and Alacritty, the host is the nearest parent process with a visible window. It counts only when it has exactly one such window and is not Explorer, so VS Code with several windows open always alerts. Anything uncertain delivers the alert. Tabs are not distinguished: with OpenCode in a background Windows Terminal tab, the window still counts as focused. Set `OPENCODE_NOTIFIER_DEBUG=1` to log each decision with the raw probe output.
+**GNOME Wayland**: GNOME doesn't let normal programs ask which window is in front. The plugin first asks the optional [GNOME extension](#linux-jump-back-to-terminal-from-notification), then falls back to the accessibility service (AT-SPI) through `gdbus`. The fallback was tested on Ubuntu 26.04.1 with GNOME Shell 50.1 and Ghostty 1.3.0. The extension path still needs testing on a real desktop.
 
-**WSL / Windows Terminal**: With `WT_SESSION` set, focus is checked through Windows PowerShell rather than Linux desktop tools. The plugin captures the foreground Windows Terminal window at startup, or the sole terminal window when only one is open. Start OpenCode with its terminal window focused when several windows are open. An ambiguous startup, a closed window, a failed query, or an SSH session keeps notifications enabled; the plugin never switches to another window after startup. PowerShell queries are asynchronous and limited to five seconds. This applies to V1 alerts and V2 terminal alerts; V2 server commands remain unaffected. Detection is window-level, not tab-level: another tab in the same Windows Terminal window still counts as focused. Supported tmux, WezTerm and Zellij pane checks still apply. Other WSL terminal hosts keep their existing focus behavior. Set `OPENCODE_NOTIFIER_DEBUG=1` to log the decision.
+**Windows**: The plugin only stays quiet when it is sure the OpenCode window is in front. Windows Terminal and the classic console window are matched exactly. For apps like VS Code, WezTerm, and Alacritty, it uses the app's window, but only when that app has exactly one window open; VS Code with two windows always alerts. Tabs aren't told apart: OpenCode in a background Windows Terminal tab still counts as in front.
 
-**Unsupported compositors**: Wayland has no standard protocol for querying the focused window. Each compositor has its own IPC. Without a window backend, supported pane checks provide a best-effort fallback. If neither can determine focus, notifications are allowed.
+**WSL in Windows Terminal**: When `WT_SESSION` is set, the plugin asks Windows (through PowerShell) which window is in front. It remembers the Windows Terminal window that was in front at startup, or the only one if just one is open. If it can't pick one, the window closes, a query fails, or you're on SSH, it alerts. Each check gives up after five seconds. Like on Windows, tabs aren't told apart.
 
-**tmux/screen**: When running inside tmux, focus detection uses tmux pane state (`session_attached`, `window_active`, `pane_active`) via `tmux display-message`. This keeps suppression accurate when switching panes/windows/sessions. On Linux setups where window focus cannot be detected at all, tmux pane state is also used as a best-effort fallback, except over SSH, where alerts are always delivered. GNU Screen has no pane detection, but ordinary terminal-window focus detection can still suppress notifications.
+**Other Wayland desktops** (river, dwl, Cosmic, ...): Wayland has no standard way to ask which window is in front, so each desktop needs its own code. Where there is none, the tmux, WezTerm, or Zellij pane check is used if you're in one; otherwise the plugin alerts.
 
-**WezTerm panes**: When running in WezTerm with `WEZTERM_PANE` set, focus suppression is pane-aware via `wezterm cli list-clients --format json`. This means notifications are shown when you switch to a different WezTerm pane/tab.
+**tmux**: Inside tmux, the plugin also checks that the OpenCode pane, window, and session are the active ones, so switching panes lets alerts through. GNU Screen has no pane check; only the window check applies.
 
-**Zellij panes**: With `ZELLIJ_SESSION_NAME` and `ZELLIJ_PANE_ID` set, suppression also checks `zellij --session <name> action list-clients`. Switching away from the OpenCode pane or tab allows notifications even when the terminal window stays focused. With multiple clients, the pane counts as focused if any attached client focuses it. A missing tool, failed query, or detached session allows notifications. On Linux without window detection, pane focus is a best-effort fallback, as with tmux, and is ignored over SSH.
+**WezTerm**: With `WEZTERM_PANE` set, switching to another WezTerm pane or tab lets alerts through.
 
-**Fail-open design**: If window and supported pane checks cannot determine focus, focus suppression allows notifications. Other settings such as event disabling and minimum duration still apply.
+**Zellij**: With `ZELLIJ_SESSION_NAME` and `ZELLIJ_PANE_ID` set, switching to another Zellij pane or tab lets alerts through. With several people attached, the pane counts as in front if anyone is looking at it. If the `zellij` check fails or the session is detached, the plugin alerts.
 
-If you test on a platform marked "Untested" and it works (or doesn't), please open an issue and let us know.
+If you test a platform marked "Untested", please open an issue and say whether it worked.
 
 ## Minimum duration threshold
 
-You can suppress `complete` and `subagent_complete` notifications for short-lived sessions. Set `minDuration` to the number of seconds a session must exceed to trigger a done notification:
+Skip the "done" alert for quick answers. With this, a session that finishes in under 10 seconds fires no sound, popup, bell, or command for `complete` or `subagent_complete`:
 
 ```json
 {
@@ -537,21 +568,27 @@ You can suppress `complete` and `subagent_complete` notifications for short-live
 }
 ```
 
-With the above, if OpenCode finishes in under 10 seconds, no notification, sound, bell, or command is fired. Default is `0` (no threshold).
-
-This is independent of `command.minDuration`, which only controls whether the custom command runs.
+The default is `0`: always alert. `command.minDuration` is a separate setting that only affects the custom command; see [Custom commands](#custom-commands).
 
 ## Completion with child sessions
 
-Set `"deferCompleteUntilChildrenIdle": true` to wait for known child sessions before sending the parent's `complete` notification, sound, bell, or command. The default is `false`.
+When a session hands work to subagents, it often pauses while they run. By default that pause fires a `complete` alert, even though the work isn't done. To wait for the subagents instead:
 
-The plugin tracks native OpenCode child sessions and their descendants from creation and execution events. When the parent goes idle while children run, its completion waits until all tracked child work finishes, fails, is interrupted, or is deleted.
+```json
+{
+  "deferCompleteUntilChildrenIdle": true
+}
+```
 
-OpenCode usually resumes the parent with its children's results. The parent may start another wave of children before it writes its final answer. So after the last child stops, the plugin waits 2 more seconds. If the parent resumes in that time, the pending completion is cancelled and the parent's next idle decides again: it alerts if no children are running, or waits again. You get one completion, after the parent's final turn. If the parent does not resume within 2 seconds, the completion is sent then. A parent that resumes later than that produces this early alert and another one when it finishes.
+The default is `false`.
 
-Work from third-party delegation plugins without native child-session events, or work already running before the notifier loads, cannot be tracked reliably.
+With this on, when the main session pauses while subagents are running, its `complete` alert waits until every subagent has finished, failed, been stopped, or been deleted.
 
-`deferredCompleteTimeout` limits the wait in milliseconds, default `900000` (15 minutes). Expired pending alerts are dropped rather than reporting completion while work is still running.
+After the last subagent stops, the plugin waits 2 more seconds, because OpenCode usually wakes the main session to read the results. It may start more subagents, or write its final answer. If it wakes up in those 2 seconds, the held alert is cancelled and the next pause decides again. So you get one alert, after the final answer. If it takes longer than 2 seconds to wake up, you get an early alert and a second one at the end.
+
+The plugin can't see subagents started by third-party delegation plugins, or ones already running before OpenCode loaded the plugin.
+
+`deferredCompleteTimeout` caps the wait in milliseconds (default `900000`, 15 minutes). When the cap is hit, the held alert is dropped, since the work still isn't done.
 
 ## Linux: Notification Grouping
 
@@ -567,23 +604,21 @@ Enable grouping to replace notifications in-place instead of stacking:
 }
 ```
 
-With grouping enabled, each new notification replaces the previous one so you only see the latest event. Actionable popups support replacement directly over D-Bus. Plain popups require `notify-send` 0.8+ (standard on Ubuntu 22.04+, Debian 12+, Fedora 36+, Arch); older versions fall back to stacking.
+Each new popup then replaces the last one, so you only see the latest event. Popups without buttons need `notify-send` 0.8 or newer (Ubuntu 22.04+, Debian 12+, Fedora 36+, Arch); older versions keep stacking.
 
 Works with all major notification daemons (GNOME, dunst, mako, swaync, etc.) on both X11 and Wayland.
 
 ## Linux: Jump back to terminal from notification
 
-On KDE Plasma and GNOME Wayland, use the explicit **Jump to terminal** action button. Clicking the popup body is not reliably routed back to the plugin.
+On KDE Plasma and GNOME Wayland, popups get a **Jump to terminal** button that brings the OpenCode window back to the front. Use the button; clicking the popup body doesn't reliably work.
 
-On KDE with `kdotool` installed, the plugin finds the host window from the OpenCode client's terminal or editor process ancestry and uses it for both focus suppression and jump-back. This lets a VS Code terminal started in the background return to VS Code even if Ghostty was focused. Numeric IDs and KWin 6 braced UUIDs are supported. If a host owns several windows, the focused window must belong to that host to resolve the ambiguity; otherwise notifications remain enabled and no jump action is offered. An explicit `OPENCODE_NOTIFIER_WINDOW_ID` takes precedence for both checks.
+**KDE** needs `kdotool`. The plugin finds the window OpenCode runs in by walking up from OpenCode to its terminal or editor. So OpenCode in a VS Code terminal jumps back to VS Code, even if another window was in front when it started. If that app has several windows, the one in front at startup must be one of them; otherwise the plugin can't tell which, alerts normally, and shows no button.
 
-Sandboxed or embedded launchers can hide process ancestry. In that case, keep the intended host window focused when OpenCode starts, or pin its ID explicitly. A known `TERM_PROGRAM` must match the foreground app before it can be captured. Automatically captured IDs stay local to the client and are not exported into its environment. If the captured window closes or activation fails, the plugin does not select another terminal.
+Sandboxed launchers such as Flatpak can hide which app started OpenCode. Then keep the right window in front when OpenCode starts, or set `OPENCODE_NOTIFIER_WINDOW_ID` (see [Troubleshooting](#troubleshooting)). If the window closes, the button does nothing; it never jumps to a different window.
 
-On GNOME Wayland, the bundled **OpenCode Notifier Jump Back** Shell extension is needed **only for the Jump to terminal action**. Normal notification popups, sounds, and existing focus suppression work without it.
+**GNOME** needs the bundled **OpenCode Notifier Jump Back** extension for the button. Popups, sounds, and focus detection work without it. A GNOME Shell extension is a small add-on to the desktop. This one remembers the window OpenCode started in and brings that window and its workspace forward when you press the button.
 
-A GNOME Shell extension is a small add-on to the GNOME desktop. This one remembers the terminal window where OpenCode started. When you press **Jump to terminal**, it asks GNOME to bring that exact window and its workspace forward. The existing focus detection can identify Ghostty but cannot activate its window on GNOME Wayland.
-
-Install the extension on the GNOME computer displaying the notifications. With a remote OpenCode server, this means your local desktop. Installing the OpenCode plugin does not automatically install this desktop extension.
+Install it on the computer that shows the popups (your own desktop, if OpenCode's server runs elsewhere). Installing the plugin does not install the extension.
 
 From this repository or the installed npm package directory, copy the extension files:
 
@@ -600,11 +635,9 @@ gnome-extensions enable opencode-notifier@mohak34.github.io
 
 Restart OpenCode while the terminal window you want to return to is focused. Leave `focusOnClick` enabled, its default setting, then use the notification's **Jump to terminal** button.
 
-The extension targets GNOME Shell 45 through 50. The button appears when the plugin successfully captured a startup window through the extension. Automated checks cover the extension logic and communication, but window switching still needs validation on a real GNOME desktop.
+The extension supports GNOME Shell 45 through 50. The button only shows up if the extension recorded the window when OpenCode started. Switching windows still needs testing on a real GNOME desktop.
 
-Actionable notifications are sent directly over D-Bus, including on Notification Spec 1.2 servers where `notify-send --action` refuses interactive mode. This path does not require `gdbus`, `dbus-monitor`, or `notify-send`. Set `OPENCODE_NOTIFIER_DEBUG=1` to log connection and delivery failures.
-
-Actionable Linux notifications use the same persistent D-Bus connection for sending and handling clicks. Delivery returns once the daemon accepts the notification; `timeout` requests popup expiry and does not disconnect its sender. Hovered popups keep their actions until the daemon reports the notification closed. Grouped replacements keep only the latest click handler. Closing the OpenCode client disconnects the sender. At most 128 unused click handlers are retained; reaching that limit closes the oldest popup before retiring its handler. If D-Bus delivery fails or a call exceeds two seconds, the plugin tries a plain `notify-send` popup without actions.
+**How the buttons work.** Popups with buttons are sent straight to the notification service over D-Bus (the Linux desktop's message bus), so they don't need `notify-send`, `gdbus`, or `dbus-monitor`. A button keeps working until the popup closes, even if you hover over it to keep it open. With `linux.grouping`, only the newest popup's button works. Closing OpenCode turns the buttons off. The plugin keeps at most 128 popups with live buttons and closes the oldest one beyond that. If sending fails or takes over two seconds, you get a plain popup without buttons. Set `OPENCODE_NOTIFIER_DEBUG=1` to see why.
 
 ## Updating
 
@@ -619,7 +652,7 @@ opencode plugin update @mohak34/opencode-notifier@latest
 
 Use the exact configured target, such as `@beta`, when appropriate, then restart OpenCode. Exact versions stay pinned; change the version in your configuration to upgrade them. See [OpenCode 2 plugin management](https://opencode.ai/v2/docs/plugins).
 
-V2 uses a separate cache layout under `~/.cache/opencode/npm/`. The V1 cleanup paths below do not refresh V2 packages.
+OpenCode 2 uses a separate cache layout under `~/.cache/opencode/npm/`. The OpenCode 1 cleanup paths below do not refresh OpenCode 2 packages.
 
 ### OpenCode 1
 
@@ -641,11 +674,11 @@ Remove-Item -Recurse -Force "$env:USERPROFILE\.cache\opencode\node_modules\@moha
 Remove-Item -Force "$env:USERPROFILE\.cache\opencode\bun.lock" -ErrorAction SilentlyContinue
 ```
 
-Then reopen OpenCode. It will download the plugin again. Older V1 releases used the shared `node_modules` cache; current V1 releases use `packages`.
+Then reopen OpenCode. It will download the plugin again. Older OpenCode 1 releases used the shared `node_modules` cache; current OpenCode 1 releases use `packages`.
 
 ### Pinning and checking versions
 
-To avoid cache confusion while testing, pin the exact version in `opencode.json` instead of using a moving tag. On V1:
+To avoid cache confusion while testing, pin the exact version in `opencode.json` instead of using a moving tag. On OpenCode 1:
 
 ```json
 {
@@ -653,7 +686,7 @@ To avoid cache confusion while testing, pin the exact version in `opencode.json`
 }
 ```
 
-On V2:
+On OpenCode 2:
 
 ```json
 {
@@ -668,13 +701,13 @@ npm view @mohak34/opencode-notifier@latest version
 npm view @mohak34/opencode-notifier@beta version
 ```
 
-On current V1, check the cached version:
+On current OpenCode 1, check the cached version:
 
 ```bash
 cat ~/.cache/opencode/packages/@mohak34/opencode-notifier@latest/node_modules/@mohak34/opencode-notifier/package.json | grep version
 ```
 
-If you use `@beta` or a pinned version, replace `latest` in the path with `beta` or the exact version. Adjust the cache root if you set `XDG_CACHE_HOME`. On V2, use `opencode plugin check` as shown above.
+If you use `@beta` or a pinned version, replace `latest` in the path with `beta` or the exact version. Adjust the cache root if you set `XDG_CACHE_HOME`. On OpenCode 2, use `opencode plugin check` as shown above.
 
 ## Troubleshooting
 
@@ -724,7 +757,7 @@ opencode
 
 Manual pinning uses that exact window for both focus suppression and notification action clicks. For Flatpak or other embedded launchers, capture the host window ID before crossing the sandbox boundary and pass `OPENCODE_NOTIFIER_WINDOW_ID` into the OpenCode client environment. Process ancestry and `TERM_PROGRAM` are not needed when the window ID is available.
 
-Jump-back activates the host window. On V2 it also selects the event's OpenCode session in that terminal client; it cannot switch between separate embedded terminals managed by the host app. V1 needs `onClickCommand` with `{sessionID}` if the integration provides a session-selection command. Closing or restarting an embedded terminal is managed by its host integration; the notifier does not start or supervise interactive OpenCode clients.
+Jump-back activates the host window. On OpenCode 2 it also selects the event's OpenCode session in that terminal client; it cannot switch between separate embedded terminals managed by the host app. OpenCode 1 needs `onClickCommand` with `{sessionID}` if the integration provides a session-selection command. Closing or restarting an embedded terminal is managed by its host integration; the notifier does not start or supervise interactive OpenCode clients.
 
 **X11 deterministic jump-back**
 
@@ -748,7 +781,7 @@ Jump-back activates the host window. On V2 it also selects the event's OpenCode 
 **Windows WSL notifications not working?**
 The plugin sends WSL notifications through WindowsToaster. Check the Windows notification settings and icon path first. If toast delivery still fails, a PowerShell popup is an optional fallback.
 
-On V2, this event command runs on the server. It requires a local Windows or WSL server with access to `powershell.exe` and the wrapper file. A remote Linux server cannot use this command to display a popup on your Windows computer; use the V2 terminal component for local alerts.
+On OpenCode 2, this event command runs on the server. It requires a local Windows or WSL server with access to `powershell.exe` and the wrapper file. A remote Linux server cannot use this command to display a popup on your Windows computer; use the OpenCode 2 terminal component for local alerts.
 
 Save this wrapper as `C:\Users\YourName\bin\opencode-notifier-popup.ps1`:
 
@@ -781,7 +814,7 @@ $wshell.Popup($Message, 5, ("OpenCode - {0}" -f $Event), 0+64)
 ```
 
 **Windows: OpenCode crashes when notifications appear?**
-If native notification delivery crashes OpenCode, disable native notifications and try the PowerShell wrapper above. On V2, the same server-location requirements apply:
+If native notification delivery crashes OpenCode, disable native notifications and try the PowerShell wrapper above. On OpenCode 2, the same server-location requirements apply:
 
 ```json
 {
@@ -803,22 +836,30 @@ If native notification delivery crashes OpenCode, disable native notifications a
 
 **Plugin not loading?**
 
-- Check your `opencode.json` or `opencode.jsonc` syntax and use `plugin` for V1 or `plugins` for V2
+- Check your `opencode.json` or `opencode.jsonc` syntax and use `plugin` for OpenCode 1 or `plugins` for OpenCode 2
 - Clear the cache (see Updating section)
 - Restart OpenCode
 
 **Plugin installed but no notifications/sounds?**
 
-- Check `suppressWhenFocused`: when `true` (default), notifications are skipped while OpenCode terminal is focused. Set to `false` to always notify.
-- On V1, check `enableOnDesktop`: it defaults to `false`. On V2, Desktop/Web and headless clients use server commands; local sounds and popups require the terminal component described above.
-- Follow the version-specific checks under [Updating](#updating). V1 and V2 use different cache layouts.
+- Check that your config file is valid JSON. One stray comma makes the plugin ignore the whole file.
+- Check `suppressWhenFocused`: by default nothing fires while the OpenCode terminal is in front. Set it to `false` to always alert.
+- Only `permission`, `complete`, `error`, `question`, and `subagent_complete` have a built-in sound. Other events need a file under [Sounds](#sounds).
+- On OpenCode 1, check `enableOnDesktop`: it defaults to `false`. On OpenCode 2, Desktop/Web and headless clients use server commands; local sounds and popups require the terminal component described above.
+- Follow the version-specific checks under [Updating](#updating). OpenCode 1 and OpenCode 2 use different cache layouts.
 
-**`OPENCODE_NOTIFIER_DEBUG=1` prints nothing?**
+**Seeing why an alert was skipped**
 
-Debug lines go to stderr. On V2 the full-screen terminal UI hides them, and they are not written to OpenCode's log file. On V2, check behavior directly: put another window in front, trigger an event, and see whether the alert arrives.
+Start OpenCode with debug logging on:
+
+```bash
+OPENCODE_NOTIFIER_DEBUG=1 opencode
+```
+
+The plugin then prints each decision (focus checks, skipped alerts, failed popups) to stderr. On OpenCode 2 the full-screen terminal hides these lines, and they don't go into OpenCode's log file. There, test by hand instead: put another window in front, trigger an event, and see whether the alert arrives.
 
 **OpenCode 2: Duplicate alerts across terminals?**
-Terminals share one directory under the system temp directory (usually `/tmp/opencode-notifier-<uid>` on Linux) for event claims and open-session presence, so only one alerts per event. If that path is a symlink, belongs to another user, is writable by others, or cannot be used, claims and presence are skipped and each terminal alerts on its own. A symlinked `/tmp` itself is fine.
+Terminals agree on who alerts through a folder in the temp directory (usually `/tmp/opencode-notifier-<uid>` on Linux). For safety, the plugin refuses to use that folder if it is a symlink, belongs to another user, or others can write to it. Then every terminal alerts on its own. Check the folder's owner and permissions, or delete it and restart OpenCode. A symlinked `/tmp` itself is fine.
 
 ## TypeScript imports
 
@@ -828,7 +869,7 @@ Loading this plugin through OpenCode configuration does not require installing S
 bun add -d '@opencode-ai/plugin@^1.18.25' '@opencode/plugin@^2.0.18' '@opencode/client@^2.0.18'
 ```
 
-These peers are optional to keep runtime-only installs lightweight. They are not automatically installed, so a V1-only TypeScript project importing the dual entrypoint also needs the V2 type peers. Adding peer metadata alone does not resolve missing type packages.
+These peers are optional to keep runtime-only installs lightweight. They are not automatically installed, so a OpenCode 1-only TypeScript project importing the dual entrypoint also needs the OpenCode 2 type peers. Adding peer metadata alone does not resolve missing type packages.
 
 ## Changelog
 

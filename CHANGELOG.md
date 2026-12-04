@@ -6,7 +6,10 @@ All notable changes to this project will be documented in this file.
 
 ### Documentation
 
-- `deferCompleteUntilChildrenIdle` and `deferredCompleteTimeout` are now listed under All options and in the full config example, and "Completion with child sessions" is its own README section (issue #157).
+- The README now lists every option with its default, including `deferCompleteUntilChildrenIdle`, `deferredCompleteTimeout`, `focusOnClick`, and `onClickCommand`, and gives "Completion with child sessions" its own section (issue #157).
+- The README has a table of every event with when it fires, what is on by default, and which events have a built-in sound, plus the rules that limit repeat alerts.
+- The README notes that an invalid config file is ignored in full, documents `OPENCODE_NOTIFIER_CONFIG_PATH`, and corrects `command.minDuration`, which applies to every session event, not just completions.
+- Dense README sections (OpenCode 2 delivery, focus detection, Linux buttons, troubleshooting) are rewritten in plainer words.
 
 ## [1.3.1] - 2026-12-03
 
