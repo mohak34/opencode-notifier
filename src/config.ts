@@ -406,8 +406,9 @@ export function loadConfig(): NotifierConfig {
       },
     }
   } catch (error) {
+    // Parser messages can quote the file, which may hold command arguments, so only say it was invalid.
     if (process.env.OPENCODE_NOTIFIER_DEBUG) {
-      console.error(`[opencode-notifier] config: ignoring ${configPath}, using defaults: ${error instanceof Error ? error.message : String(error)}`)
+      console.error(`[opencode-notifier] config: ignoring ${configPath}, using defaults: ${error instanceof SyntaxError ? "invalid JSON" : error instanceof Error ? error.message : String(error)}`)
     }
     return DEFAULT_CONFIG
   }

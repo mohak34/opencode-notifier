@@ -138,7 +138,7 @@ describe("Config", () => {
       delete process.env.OPENCODE_NOTIFIER_DEBUG
       console.error = original
     }
-    expect(lines.some(line => line.includes("config: ignoring") && line.includes(testConfigPath))).toBe(true)
+    expect(lines.some(line => line.includes("config: ignoring") && line.includes(testConfigPath) && line.endsWith("invalid JSON"))).toBe(true)
   })
 
   test("loadConfig parses event-specific config", async () => {
