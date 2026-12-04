@@ -57,12 +57,12 @@ Each kind of alert is an **event**. Each event can use four **channels**: `sound
 | `question` | OpenCode asks you a question | sound, popup | yes |
 | `subagent_complete` | a subagent (a child session the main session started) finishes | nothing | yes |
 | `user_cancelled` | you press ESC to stop a session | nothing | no |
-| `plan_exit` | a plan is ready for review (OpenCode 1 only) | sound, popup | no |
-| `session_started` | you start a new main session (not a subagent) | sound | no |
-| `user_message` | you send a message in a main session | sound | no |
-| `client_connected` | OpenCode starts (best effort) | sound | no |
+| `plan_exit` | a plan is ready for review (OpenCode 1 only) | popup | no |
+| `session_started` | you start a new main session (not a subagent) | nothing | no |
+| `user_message` | you send a message in a main session | nothing | no |
+| `client_connected` | OpenCode starts (best effort) | nothing | no |
 
-Events without a built-in sound stay silent until you give them a sound file under [Sounds](#sounds).
+Events without a built-in sound, except `user_cancelled`, have `sound` switched on already, so giving them a file under [Sounds](#sounds) is all it takes to hear them. `user_cancelled` also needs its sound turned on under [Events](#events).
 
 `command` is on for every event, but it only runs once you set up [Custom commands](#custom-commands). The bell is off for every event.
 
@@ -113,7 +113,7 @@ In `opencode-notifier.json` config:
 
 Create `~/.config/opencode/opencode-notifier.json`. You only need the settings you want to change; everything you leave out uses its default. To keep the file somewhere else, set `OPENCODE_NOTIFIER_CONFIG_PATH` to its full path.
 
-If the file is not valid JSON (a missing comma, a trailing comma, a comment), the plugin silently ignores all of it and uses the defaults. If your settings seem to do nothing, check the file with a JSON validator.
+If the file is not valid JSON (a missing comma, a trailing comma, a comment), the plugin ignores all of it and uses the defaults. If your settings seem to do nothing, check the file with a JSON validator, or start OpenCode 1 with `OPENCODE_NOTIFIER_DEBUG=1` to see the error (OpenCode 2's full-screen terminal hides it, see [Troubleshooting](#troubleshooting)).
 
 This example shows every setting with its default value. Per-event channel switches are left out on purpose: leave them unset so each event follows the global `sound`, `notification`, and `bell`, apart from the exceptions listed under [Events](#events).
 

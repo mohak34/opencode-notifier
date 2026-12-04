@@ -26,12 +26,14 @@ On V2 one server can feed several clients. Each client and the server plugin han
 | `error` | a session fails | sound, popup |
 | `user_cancelled` | the user aborts (ESC) | none |
 | `question` | the question tool opens | sound, popup |
-| `plan_exit` | the plan-exit tool runs | sound, popup |
-| `session_started` | a new top-level session is created | sound |
-| `user_message` | the user submits a message in a top-level session | sound |
-| `client_connected` | best effort, on plugin or terminal start | sound |
+| `plan_exit` | the plan-exit tool runs | popup |
+| `session_started` | a new top-level session is created | none |
+| `user_message` | the user submits a message in a top-level session | none |
+| `client_connected` | best effort, on plugin or terminal start | none |
 
 `command` is on for every event by default but only runs when `command.enabled` is true. `bell` is off by default.
+
+Only `permission`, `complete`, `error`, `question` and `subagent_complete` ship a sound file. `plan_exit`, `session_started`, `user_message` and `client_connected` have no sound file but keep `sound` on by default, so setting a custom file under `sounds` is enough to hear them. Until then they play nothing.
 
 ## Suppression
 
@@ -41,7 +43,7 @@ An event is delivered on a channel only if every check passes. The numbering gro
 2. `complete` and `subagent_complete`: the session ran longer than `minDuration`.
 3. `complete` with `deferCompleteUntilChildrenIdle`: a parent that goes idle with tracked child sessions running waits for them, at most `deferredCompleteTimeout`. Once none run, it waits a further 2 seconds for the parent to resume. A parent run cancels the alert, and the parent's next idle decides again, so a parent that resumes within those 2 seconds alerts once, after its final turn. A parent that resumes later alerts early and again after its final turn. A child that starts during those 2 seconds restarts the wait when it stops. An expired wait drops the alert.
 4. `permission`: the request is still pending after a 300 ms grace (auto-approved requests stay silent), and the same request has not already alerted.
-5. OpenCode 2 terminals: eligible clients with the session's family open in a tab or current route take priority over unrelated clients in the same project/workspace. They publish temporary presence with a one-second heartbeat; dead processes and presence older than five seconds are ignored. Among open-session owners, only the first to claim the event delivers. A terminal whose config enables no channel for the event does not claim it; a sound at volume 0 counts as off. Focus is checked after the claim, so a focused winner stays silent and other terminals do not alert. Without an owner, a client still claims after a brief grace. Unavailable UI state or registry fails open to the existing claim. Claims and presence live in a directory under the user's temp directory. If that directory is not a real directory owned by the user and closed to writes by others, or a claim cannot be written, every terminal delivers. The temp directory itself is trusted.
+5. OpenCode 2 terminals: eligible clients with the session's family open in a tab or current route take priority over unrelated clients in the same project/workspace. They publish temporary presence with a one-second heartbeat; dead processes and presence older than five seconds are ignored. Among open-session owners, only the first to claim the event delivers. A terminal whose config enables no channel for the event does not claim it; a sound at volume 0, or with no custom or bundled file, counts as off. Focus is checked after the claim, so a focused winner stays silent and other terminals do not alert. Without an owner, a client still claims after a brief grace. Unavailable UI state or registry fails open to the existing claim. Claims and presence live in a directory under the user's temp directory. If that directory is not a real directory owned by the user and closed to writes by others, or a claim cannot be written, every terminal delivers. The temp directory itself is trusted.
 6. Focus: with `suppressWhenFocused`, skip when the OpenCode terminal (and its pane, under tmux, WezTerm or Zellij) is in front. `true` skips every channel; a list of channels skips only those. Unknown focus means not focused. On Linux over SSH (`SSH_CONNECTION` or `SSH_TTY` set, or a tmux session last attached from SSH) with no captured desktop window, tmux and Zellij pane state is not focus evidence.
 7. Sound: at most one sound per second across all events.
 
@@ -50,7 +52,7 @@ An event is delivered on a channel only if every check passes. The numbering gro
 - No hook throws into or blocks the host. Failures are swallowed, and logged when `OPENCODE_NOTIFIER_DEBUG=1`.
 - Focus detection fails open. On KDE, a valid `OPENCODE_NOTIFIER_WINDOW_ID` overrides the captured host window for both suppression and jump-back; numeric IDs and braced KWin UUIDs are accepted. Capture first resolves terminal/editor ancestors to their window, using the foreground window only to disambiguate multiple windows belonging to that host. Without host ancestry, focused-startup capture supports embedded launchers, rejecting a foreground app that conflicts with a known `TERM_PROGRAM`. Unknown or ambiguous targets keep notifications enabled and have no jump action. Capture does not modify the process environment, and failed activation never selects another terminal. V2 jump-back selects the event's session in the delivering terminal's UI before activating its host window. V1 activates the host window only.
 - On WSL in Windows Terminal (`WT_SESSION` set), capture the foreground Windows Terminal window at startup, or the sole terminal window if unambiguous. Suppress only while the captured window and process still exist and that window is foreground, subject to existing pane checks. Never recapture at event time or use Windows focus for an SSH client. Unknown targets and failed queries deliver alerts. Queries are asynchronous and bounded to five seconds. This is window-level detection; Windows Terminal tabs are not distinguished. V1 and V2 terminal delivery share this check; V2 server commands remain independent of focus.
-- A missing or invalid config file means defaults. Config path: `OPENCODE_NOTIFIER_CONFIG_PATH`, else `~/.config/opencode/opencode-notifier.json`.
+- A missing or invalid config file means defaults. With `OPENCODE_NOTIFIER_DEBUG=1`, an invalid file logs why it was ignored. Config path: `OPENCODE_NOTIFIER_CONFIG_PATH`, else `~/.config/opencode/opencode-notifier.json`.
 - Unset new options reproduce the previous release's behavior.
 - A volume of `0` skips playback on every platform.
 
