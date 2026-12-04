@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
-- On OpenCode 2, a terminal no longer claims an event whose only channel is a sound with no file to play, so it cannot block another terminal that would alert.
+- On OpenCode 2, a terminal no longer claims an event whose only channel is a sound with no file to play, so it no longer takes that event from a terminal in the same project that would alert.
 - With `OPENCODE_NOTIFIER_DEBUG=1`, an invalid config file now logs why it was ignored instead of silently falling back to defaults.
 
 ### Documentation
