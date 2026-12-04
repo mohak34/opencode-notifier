@@ -93,8 +93,10 @@ export function shouldResolveSessionContextForEvent(config: NotifierConfig, even
 // only if it would play: volume above 0 and a custom or bundled file that exists. Focus is checked
 // after the claim: probes can block for seconds, so only the winning terminal runs them.
 export function deliversAny(config: NotifierConfig, eventType: EventType): boolean {
-  return CHANNELS.some(channel => config.events[eventType][channel] && (channel !== "command" || config.command.enabled)
-    && (channel !== "sound" || (config.volumes[eventType] > 0 && getSoundFilePath(eventType, config.sounds[eventType]) !== null)))
+  const event = config.events[eventType]
+  // The sound check touches the disk, so it runs only when no other channel would deliver.
+  return event.notification || event.bell || (event.command && config.command.enabled)
+    || (event.sound && config.volumes[eventType] > 0 && getSoundFilePath(eventType, config.sounds[eventType]) !== null)
 }
 
 export async function handleEvent(
