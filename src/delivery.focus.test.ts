@@ -23,7 +23,7 @@ async function deliveredWhileFocused(suppressWhenFocused: unknown, asyncFocus = 
       focusTerminal: async () => {}, isTerminalJumpBackSupported: () => false, debugFocusState: () => {},
     }))
     mock.module(${module("notify.ts")}, () => ({ sendNotification: async () => log("notification") }))
-    mock.module(${module("sound.ts")}, () => ({ playSound: async () => log("sound") }))
+    mock.module(${module("sound.ts")}, () => ({ playSound: async () => log("sound"), getSoundFilePath: () => "sound.wav" }))
     mock.module(${module("bell.ts")}, () => ({ ringBell: async () => log("bell") }))
     mock.module(${module("command.ts")}, () => ({ runCommand: () => log("command") }))
     const { loadConfig } = await import(${module("config.ts")})
