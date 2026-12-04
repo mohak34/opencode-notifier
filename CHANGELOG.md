@@ -18,7 +18,7 @@ All notable changes to this project will be documented in this file.
 
 ### Upgrade notes
 
-- The `interrupted` event setting is gone. It never fired, because pressing ESC fires `user_cancelled`, so configs that mention it behave exactly as before.
+- The `interrupted` event setting is gone, and configs that mention it behave exactly as before because it never fired (pressing ESC fires `user_cancelled`).
 
 ## [1.3.1] - 2026-12-03
 
