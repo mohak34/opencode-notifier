@@ -14,7 +14,7 @@ import {
 } from "./config"
 import type { Channel, EventType, MessageContext, NotifierConfig } from "./config"
 import { sendNotification } from "./notify"
-import { playSound } from "./sound"
+import { playSound, getSoundFilePath } from "./sound"
 import { ringBell } from "./bell"
 import { runCommand } from "./command"
 import { isTerminalFocused, focusTerminal, isTerminalJumpBackSupported, debugFocusState } from "./focus"
@@ -89,11 +89,12 @@ export function shouldResolveSessionContextForEvent(config: NotifierConfig, even
 }
 
 // Whether the config enables any channel for this event. V2 terminals check this before claiming
-// an event, so a terminal with every channel off never blocks one that would alert. Focus is checked
+// an event, so a terminal with every channel off never blocks one that would alert. A sound counts
+// only if it would play: volume above 0 and a custom or bundled file that exists. Focus is checked
 // after the claim: probes can block for seconds, so only the winning terminal runs them.
 export function deliversAny(config: NotifierConfig, eventType: EventType): boolean {
   return CHANNELS.some(channel => config.events[eventType][channel] && (channel !== "command" || config.command.enabled)
-    && (channel !== "sound" || config.volumes[eventType] > 0))
+    && (channel !== "sound" || (config.volumes[eventType] > 0 && getSoundFilePath(eventType, config.sounds[eventType]) !== null)))
 }
 
 export async function handleEvent(

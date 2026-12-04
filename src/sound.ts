@@ -52,7 +52,7 @@ function getBundledSoundPath(event: EventType): string {
   return join(__dirname, "..", "sounds", soundFilename)
 }
 
-function getSoundFilePath(event: EventType, customPath: string | null): string | null {
+export function getSoundFilePath(event: EventType, customPath: string | null): string | null {
   if (customPath && existsSync(customPath)) {
     return customPath
   }
