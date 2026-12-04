@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Documentation
+
+- `deferCompleteUntilChildrenIdle` and `deferredCompleteTimeout` are now listed under All options and in the full config example, and "Completion with child sessions" is its own README section (issue #157).
+
 ## [1.3.1] - 2026-12-03
 
 ### Fixed

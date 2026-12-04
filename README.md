@@ -116,6 +116,8 @@ Create `~/.config/opencode/opencode-notifier.json` with this example configurati
     "scenario": "default"
   },
   "minDuration": 0,
+  "deferCompleteUntilChildrenIdle": false,
+  "deferredCompleteTimeout": 900000,
   "command": {
     "enabled": false,
     "path": "/path/to/command",
@@ -191,7 +193,8 @@ Create `~/.config/opencode/opencode-notifier.json` with this example configurati
   "suppressWhenFocused": true,
   "enableOnDesktop": false,
   "notificationSystem": "osascript",
-  "suppressGhosttySound": false
+  "suppressGhosttySound": false,
+  "deferCompleteUntilChildrenIdle": false
 }
 ```
 
@@ -210,6 +213,8 @@ Create `~/.config/opencode/opencode-notifier.json` with this example configurati
 - `notificationSystem` - On macOS, select `"osascript"` or `"node-notifier"` (default: "osascript"). Select `"ghostty"` on any platform running Ghostty for native OSC 9 notifications
 - `suppressGhosttySound` - macOS only: when `true` with `notificationSystem: "ghostty"`, skips the plugin's sound to avoid duplicating macOS Notification Center's default sound (default: false)
 - `minDuration` - Suppress `complete` and `subagent_complete` notifications when session finishes faster than this many seconds (default: 0). See [Minimum duration threshold](#minimum-duration-threshold)
+- `deferCompleteUntilChildrenIdle` - Hold the `complete` alert while the session's subagents are still running, so you get one alert after the final answer instead of one each time it waits (default: false). See [Completion with child sessions](#completion-with-child-sessions)
+- `deferredCompleteTimeout` - Longest wait for subagents in milliseconds before a held `complete` alert is dropped (default: 900000)
 - `linux.grouping` - Linux only: replace notifications in-place instead of stacking (default: false). Actionable popups use D-Bus; plain popups require `notify-send` 0.8+
 - `windows.appID` - Windows and WSL only: AppUserModelID the toast is sent as (default: `"opencode"`)
 - `windows.scenario` - Windows and WSL only: `"default"` shows a normal banner, `"reminder"` keeps the toast on screen until the user dismisses it (default: `"default"`). Reminder toasts do not run `focusOnClick` or `onClickCommand`. If PowerShell cannot show the reminder within five seconds, the plugin falls back to a normal toast. Windows drops reminders from an unregistered `windows.appID`, so the plugin adds a missing one under `HKCU\Software\Classes\AppUserModelId` with the name `OpenCode` and the icon, leaves an existing one alone, and never removes it. Untested on WSL
@@ -489,32 +494,6 @@ To skip only some channels while focused, list them. This keeps sounds but hides
 
 Valid entries are `"sound"`, `"notification"`, `"bell"`, and `"command"`. Unknown entries are ignored. An empty list behaves like `false`. `"command"` applies to V1 event commands only.
 
-## Minimum duration threshold
-
-You can suppress `complete` and `subagent_complete` notifications for short-lived sessions. Set `minDuration` to the number of seconds a session must exceed to trigger a done notification:
-
-```json
-{
-  "minDuration": 10
-}
-```
-
-With the above, if OpenCode finishes in under 10 seconds, no notification, sound, bell, or command is fired. Default is `0` (no threshold).
-
-This is independent of `command.minDuration`, which only controls whether the custom command runs.
-
-### Completion with child sessions
-
-Set `"deferCompleteUntilChildrenIdle": true` to wait for known child sessions before sending the parent's `complete` notification, sound, bell, or command. The default is `false`.
-
-The plugin tracks native OpenCode child sessions and their descendants from creation and execution events. When the parent goes idle while children run, its completion waits until all tracked child work finishes, fails, is interrupted, or is deleted.
-
-OpenCode usually resumes the parent with its children's results. The parent may start another wave of children before it writes its final answer. So after the last child stops, the plugin waits 2 more seconds. If the parent resumes in that time, the pending completion is cancelled and the parent's next idle decides again: it alerts if no children are running, or waits again. You get one completion, after the parent's final turn. If the parent does not resume within 2 seconds, the completion is sent then. A parent that resumes later than that produces this early alert and another one when it finishes.
-
-Work from third-party delegation plugins without native child-session events, or work already running before the notifier loads, cannot be tracked reliably.
-
-`deferredCompleteTimeout` limits the wait in milliseconds, default `900000` (15 minutes). Expired pending alerts are dropped rather than reporting completion while work is still running.
-
 ### Platform support
 
 | Platform                                 | Method                                   | Requirements          | Status                         |
@@ -547,6 +526,32 @@ Work from third-party delegation plugins without native child-session events, or
 **Fail-open design**: If window and supported pane checks cannot determine focus, focus suppression allows notifications. Other settings such as event disabling and minimum duration still apply.
 
 If you test on a platform marked "Untested" and it works (or doesn't), please open an issue and let us know.
+
+## Minimum duration threshold
+
+You can suppress `complete` and `subagent_complete` notifications for short-lived sessions. Set `minDuration` to the number of seconds a session must exceed to trigger a done notification:
+
+```json
+{
+  "minDuration": 10
+}
+```
+
+With the above, if OpenCode finishes in under 10 seconds, no notification, sound, bell, or command is fired. Default is `0` (no threshold).
+
+This is independent of `command.minDuration`, which only controls whether the custom command runs.
+
+## Completion with child sessions
+
+Set `"deferCompleteUntilChildrenIdle": true` to wait for known child sessions before sending the parent's `complete` notification, sound, bell, or command. The default is `false`.
+
+The plugin tracks native OpenCode child sessions and their descendants from creation and execution events. When the parent goes idle while children run, its completion waits until all tracked child work finishes, fails, is interrupted, or is deleted.
+
+OpenCode usually resumes the parent with its children's results. The parent may start another wave of children before it writes its final answer. So after the last child stops, the plugin waits 2 more seconds. If the parent resumes in that time, the pending completion is cancelled and the parent's next idle decides again: it alerts if no children are running, or waits again. You get one completion, after the parent's final turn. If the parent does not resume within 2 seconds, the completion is sent then. A parent that resumes later than that produces this early alert and another one when it finishes.
+
+Work from third-party delegation plugins without native child-session events, or work already running before the notifier loads, cannot be tracked reliably.
+
+`deferredCompleteTimeout` limits the wait in milliseconds, default `900000` (15 minutes). Expired pending alerts are dropped rather than reporting completion while work is still running.
 
 ## Linux: Notification Grouping
 
