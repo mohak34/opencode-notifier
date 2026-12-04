@@ -125,6 +125,22 @@ describe("Config", () => {
     expect(config.notification).toBe(true) // default
   })
 
+  test("loadConfig logs why it ignored an invalid file when debugging", async () => {
+    writeFileSync(testConfigPath, "{ \"sound\": false, }")
+    const { loadConfig } = await import("./config")
+    const original = console.error
+    const lines: string[] = []
+    console.error = (...args: unknown[]) => { lines.push(args.join(" ")) }
+    process.env.OPENCODE_NOTIFIER_DEBUG = "1"
+    try {
+      expect(loadConfig().sound).toBe(true)
+    } finally {
+      delete process.env.OPENCODE_NOTIFIER_DEBUG
+      console.error = original
+    }
+    expect(lines.some(line => line.includes("config: ignoring") && line.includes(testConfigPath) && line.endsWith("invalid JSON"))).toBe(true)
+  })
+
   test("loadConfig parses event-specific config", async () => {
     const testConfig = {
       sound: true,

@@ -10,7 +10,6 @@ export type EventType =
   | "subagent_complete"
   | "error"
   | "question"
-  | "interrupted"
   | "user_cancelled"
   | "plan_exit"
   | "session_started"
@@ -84,7 +83,6 @@ export interface NotifierConfig {
     subagent_complete: EventConfig
     error: EventConfig
     question: EventConfig
-    interrupted: EventConfig
     user_cancelled: EventConfig
     plan_exit: EventConfig
     session_started: EventConfig
@@ -97,7 +95,6 @@ export interface NotifierConfig {
     subagent_complete: string
     error: string
     question: string
-    interrupted: string
     user_cancelled: string
     plan_exit: string
     session_started: string
@@ -110,7 +107,6 @@ export interface NotifierConfig {
     subagent_complete: string | null
     error: string | null
     question: string | null
-    interrupted: string | null
     user_cancelled: string | null
     plan_exit: string | null
     session_started: string | null
@@ -123,7 +119,6 @@ export interface NotifierConfig {
     subagent_complete: number
     error: number
     question: number
-    interrupted: number
     user_cancelled: number
     plan_exit: number
     session_started: number
@@ -177,7 +172,6 @@ const DEFAULT_CONFIG: NotifierConfig = {
     subagent_complete: { ...DEFAULT_EVENT_CONFIG, sound: false, notification: false },
     error: { ...DEFAULT_EVENT_CONFIG },
     question: { ...DEFAULT_EVENT_CONFIG },
-    interrupted: { ...DEFAULT_EVENT_CONFIG },
     user_cancelled: { ...DEFAULT_EVENT_CONFIG, sound: false, notification: false },
     plan_exit: { ...DEFAULT_EVENT_CONFIG },
     session_started: { ...DEFAULT_EVENT_CONFIG, notification: false },
@@ -190,7 +184,6 @@ const DEFAULT_CONFIG: NotifierConfig = {
     subagent_complete: "Subagent task completed: {sessionTitle}",
     error: "Session encountered an error: {sessionTitle}",
     question: "Session has a question: {sessionTitle}",
-    interrupted: "Session was interrupted: {sessionTitle}",
     user_cancelled: "Session was cancelled by user: {sessionTitle}",
     plan_exit: "Plan ready for review: {sessionTitle}",
     session_started: "Session started: {sessionTitle}",
@@ -203,7 +196,6 @@ const DEFAULT_CONFIG: NotifierConfig = {
     subagent_complete: null,
     error: null,
     question: null,
-    interrupted: null,
     user_cancelled: null,
     plan_exit: null,
     session_started: null,
@@ -216,7 +208,6 @@ const DEFAULT_CONFIG: NotifierConfig = {
     subagent_complete: 1,
     error: 1,
     question: 1,
-    interrupted: 1,
     user_cancelled: 1,
     plan_exit: 1,
     session_started: 1,
@@ -368,7 +359,6 @@ export function loadConfig(): NotifierConfig {
         subagent_complete: parseEventConfig(userConfig.events?.subagent_complete ?? userConfig.subagent_complete, { sound: false, notification: false, command: true, bell: false }),
         error: parseEventConfig(userConfig.events?.error ?? userConfig.error, defaultWithGlobal),
         question: parseEventConfig(userConfig.events?.question ?? userConfig.question, defaultWithGlobal),
-        interrupted: parseEventConfig(userConfig.events?.interrupted ?? userConfig.interrupted, defaultWithGlobal),
         user_cancelled: parseEventConfig(userConfig.events?.user_cancelled ?? userConfig.user_cancelled, { sound: false, notification: false, command: true, bell: false }),
         plan_exit: parseEventConfig(userConfig.events?.plan_exit ?? userConfig.plan_exit, defaultWithGlobal),
         session_started: parseEventConfig(userConfig.events?.session_started ?? userConfig.session_started, { ...defaultWithGlobal, notification: false }),
@@ -381,7 +371,6 @@ export function loadConfig(): NotifierConfig {
         subagent_complete: userConfig.messages?.subagent_complete ?? DEFAULT_CONFIG.messages.subagent_complete,
         error: userConfig.messages?.error ?? DEFAULT_CONFIG.messages.error,
         question: userConfig.messages?.question ?? DEFAULT_CONFIG.messages.question,
-        interrupted: userConfig.messages?.interrupted ?? DEFAULT_CONFIG.messages.interrupted,
         user_cancelled: userConfig.messages?.user_cancelled ?? DEFAULT_CONFIG.messages.user_cancelled,
         plan_exit: userConfig.messages?.plan_exit ?? DEFAULT_CONFIG.messages.plan_exit,
         session_started: userConfig.messages?.session_started ?? DEFAULT_CONFIG.messages.session_started,
@@ -394,7 +383,6 @@ export function loadConfig(): NotifierConfig {
         subagent_complete: userConfig.sounds?.subagent_complete ?? DEFAULT_CONFIG.sounds.subagent_complete,
         error: userConfig.sounds?.error ?? DEFAULT_CONFIG.sounds.error,
         question: userConfig.sounds?.question ?? DEFAULT_CONFIG.sounds.question,
-        interrupted: userConfig.sounds?.interrupted ?? DEFAULT_CONFIG.sounds.interrupted,
         user_cancelled: userConfig.sounds?.user_cancelled ?? DEFAULT_CONFIG.sounds.user_cancelled,
         plan_exit: userConfig.sounds?.plan_exit ?? DEFAULT_CONFIG.sounds.plan_exit,
         session_started: userConfig.sounds?.session_started ?? DEFAULT_CONFIG.sounds.session_started,
@@ -410,7 +398,6 @@ export function loadConfig(): NotifierConfig {
         ),
         error: parseVolume(userConfig.volumes?.error, DEFAULT_CONFIG.volumes.error),
         question: parseVolume(userConfig.volumes?.question, DEFAULT_CONFIG.volumes.question),
-        interrupted: parseVolume(userConfig.volumes?.interrupted, DEFAULT_CONFIG.volumes.interrupted),
         user_cancelled: parseVolume(userConfig.volumes?.user_cancelled, DEFAULT_CONFIG.volumes.user_cancelled),
         plan_exit: parseVolume(userConfig.volumes?.plan_exit, DEFAULT_CONFIG.volumes.plan_exit),
         session_started: parseVolume(userConfig.volumes?.session_started, DEFAULT_CONFIG.volumes.session_started),
@@ -418,7 +405,11 @@ export function loadConfig(): NotifierConfig {
         client_connected: parseVolume(userConfig.volumes?.client_connected, DEFAULT_CONFIG.volumes.client_connected),
       },
     }
-  } catch {
+  } catch (error) {
+    // Parser messages can quote the file, which may hold command arguments, so only say it was invalid.
+    if (process.env.OPENCODE_NOTIFIER_DEBUG) {
+      console.error(`[opencode-notifier] config: ignoring ${configPath}, using defaults: ${error instanceof SyntaxError ? "invalid JSON" : error instanceof Error ? error.message : String(error)}`)
+    }
     return DEFAULT_CONFIG
   }
 }
