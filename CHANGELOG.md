@@ -4,21 +4,23 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.3.2-beta.0] - 2026-12-04
+
 ### Fixed
 
-- On OpenCode 2, a terminal no longer claims an event whose only channel is a sound with no file to play, so it no longer takes that event from a terminal in the same project that would alert.
-- With `OPENCODE_NOTIFIER_DEBUG=1`, an invalid config file now logs why it was ignored instead of silently falling back to defaults.
+- On OpenCode 2, a terminal no longer claims an event whose only channel is a sound with no file to play, so it no longer takes that event from a terminal in the same project that would alert (#159).
+- With `OPENCODE_NOTIFIER_DEBUG=1`, an invalid config file now logs why it was ignored instead of silently falling back to defaults (#159).
 
 ### Documentation
 
-- The README now lists every option with its default, including `deferCompleteUntilChildrenIdle`, `deferredCompleteTimeout`, `focusOnClick`, and `onClickCommand`, and gives "Completion with child sessions" its own section (issue #157).
-- The README has a table of every event with when it fires, what is on by default, and which events have a built-in sound, plus the rules that limit repeat alerts (issue #157).
-- The README notes that an invalid config file is ignored in full, documents `OPENCODE_NOTIFIER_CONFIG_PATH`, and corrects `command.minDuration`, which applies to every event except `session_started`, `user_message`, and `client_connected`, not just completions (issue #157).
-- Dense README sections (OpenCode 2 delivery, focus detection, Linux buttons, troubleshooting) are rewritten in plainer words (issue #157).
+- The README now lists every option with its default, including `deferCompleteUntilChildrenIdle`, `deferredCompleteTimeout`, `focusOnClick`, and `onClickCommand`, and gives "Completion with child sessions" its own section (#158; issue #157).
+- The README has a table of every event with when it fires, what is on by default, and which events have a built-in sound, plus the rules that limit repeat alerts (#158; issue #157).
+- The README notes that an invalid config file is ignored in full, documents `OPENCODE_NOTIFIER_CONFIG_PATH`, and corrects `command.minDuration`, which applies to every event except `session_started`, `user_message`, and `client_connected`, not just completions (#158; issue #157).
+- Dense README sections (OpenCode 2 delivery, focus detection, Linux buttons, troubleshooting) are rewritten in plainer words (#158; issue #157).
 
 ### Upgrade notes
 
-- The `interrupted` event setting is gone, and configs that mention it behave exactly as before because it never fired (pressing ESC fires `user_cancelled`).
+- The `interrupted` event setting is gone, and configs that mention it behave exactly as before because it never fired (pressing ESC fires `user_cancelled`) (#159).
 
 ## [1.3.1] - 2026-12-03
 
