@@ -8,10 +8,12 @@ All notable changes to this project will be documented in this file.
 
 - On OpenCode 2, a session using the Plan agent finishing now raises `plan_exit` ("Plan ready for review") instead of the generic `complete` event (#162; issue #161).
 - `minDuration` now also skips `plan_exit` alerts for short runs, on both OpenCode 1 and 2 (#162).
+- `plan_exit` now plays the `complete` sound by default; it had no bundled sound and stayed silent (#162).
 
 ### Upgrade notes
 
-- On OpenCode 2, a finished Plan run now shows the `plan_exit` popup with no sound by default, and custom commands receive `plan_exit` instead of `complete`. Set `sounds.plan_exit` to keep a sound, or `events.plan_exit: false` to turn plan alerts off. Build runs are unchanged.
+- On OpenCode 2, a finished Plan run now shows the `plan_exit` popup ("Plan ready for review") instead of the `complete` one, still with the `complete` sound, and custom commands receive `plan_exit` instead of `complete`. Set `events.plan_exit: false` to turn plan alerts off. Build runs are unchanged.
+- On OpenCode 1, the plan-ready popup now also plays the `complete` sound. Set `events.plan_exit.sound: false` to keep it silent.
 
 ### Contributors
 

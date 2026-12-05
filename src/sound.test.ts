@@ -1,5 +1,5 @@
 import { describe, test, expect, beforeEach } from "bun:test"
-import { claimSoundSlot, playSound, resetSoundState } from "./sound"
+import { claimSoundSlot, getSoundFilePath, playSound, resetSoundState } from "./sound"
 
 describe("claimSoundSlot", () => {
   beforeEach(() => {
@@ -27,8 +27,8 @@ describe("claimSoundSlot", () => {
   })
 
   test("event with no sound file does not consume the slot", async () => {
-    // plan_exit has no bundled wav; with no custom path nothing can play.
-    await playSound("plan_exit", null, 1)
+    // user_cancelled has no bundled wav; with no custom path nothing can play.
+    await playSound("user_cancelled", null, 1)
     expect(claimSoundSlot("complete")).toBe(true)
   })
 
@@ -36,4 +36,9 @@ describe("claimSoundSlot", () => {
     await playSound("complete", null, 0)
     expect(claimSoundSlot("permission")).toBe(true)
   })
+})
+
+test("plan_exit uses the bundled complete sound", () => {
+  expect(getSoundFilePath("plan_exit", null)).toBe(getSoundFilePath("complete", null))
+  expect(getSoundFilePath("plan_exit", null)).toEndWith("complete.wav")
 })

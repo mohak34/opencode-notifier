@@ -57,7 +57,7 @@ Each kind of alert is an **event**. Each event can use four **channels**: `sound
 | `question` | OpenCode asks you a question | sound, popup | yes |
 | `subagent_complete` | a subagent (a child session the main session started) finishes | nothing | yes |
 | `user_cancelled` | you press ESC to stop a session | nothing | no |
-| `plan_exit` | a plan is ready for review | popup | no |
+| `plan_exit` | a plan is ready for review | sound, popup | yes (same as `complete`) |
 | `session_started` | you start a new main session (not a subagent) | nothing | no |
 | `user_message` | you send a message in a main session | nothing | no |
 | `client_connected` | OpenCode starts (best effort) | nothing | no |
