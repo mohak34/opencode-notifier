@@ -548,7 +548,7 @@ If you test a platform marked "Untested", please open an issue and say whether i
 
 ## Minimum duration threshold
 
-Skip the "done" alert for quick answers. With this, a `complete` or `subagent_complete` that comes less than 10 seconds after the last user message in that session fires no sound, popup, bell, or command:
+Skip the "done" alert for quick answers. With this, a `complete`, `subagent_complete` or `plan_exit` that comes less than 10 seconds after the last user message in that session fires no sound, popup, bell, or command:
 
 ```json
 {
