@@ -26,7 +26,7 @@ On V2 one server can feed several clients. Each client and the server plugin han
 | `error` | a session fails | sound, popup |
 | `user_cancelled` | the user aborts (ESC) | none |
 | `question` | the question tool opens | sound, popup |
-| `plan_exit` | the V1 plan-exit tool runs, or a V2 session using the Plan agent finishes a run | sound, popup |
+| `plan_exit` | the V1 plan-exit tool runs, or a V2 session using the Plan agent finishes a run | popup |
 | `session_started` | a new top-level session is created | none |
 | `user_message` | the user submits a message in a top-level session | none |
 | `client_connected` | best effort, on plugin or terminal start | none |

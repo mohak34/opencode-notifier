@@ -36,8 +36,7 @@ export function resetSoundState(): void {
 }
 
 function getBundledSoundPath(event: EventType): string {
-  // A finished plan plays the completion sound; no separate file ships for it.
-  const soundFilename = `${event === "plan_exit" ? "complete" : event}.wav`
+  const soundFilename = `${event}.wav`
 
   const possiblePaths = [
     join(__dirname, "..", "sounds", soundFilename),
