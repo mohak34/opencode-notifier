@@ -229,3 +229,26 @@ test("expiry during grace delivery lookups drops the alert", async () => {
   await release()
   expect(parentDone()).toBe(0)
 })
+
+test("a deferred plan completion keeps the plan event after children settle", async () => {
+  jest.useFakeTimers()
+  writeFileSync(configPath, JSON.stringify({
+    ...config,
+    events: { ...config.events, complete: false, plan_exit: { notification: true } },
+    messages: { complete: "PARENT_DONE {sessionTitle} {turn}", plan_exit: "PLAN_DONE {sessionTitle} {turn}" },
+  }))
+  notifier.dispose()
+  notifier = createNotifier({
+    info: async id => ({ isChild: id.startsWith("child"), title: id, agent: id === "parent" ? "plan" : null }),
+    elapsed: async () => null,
+    permissionPending: async () => true,
+  }, directory)
+  await notifier.created("child1", "parent", null)
+  notifier.busy("child1")
+  await notifier.idle("parent")
+  expect(writes).toHaveLength(0)
+  await notifier.idle("child1")
+  await advance(CHILDREN_SETTLE_MS)
+  expect(writes.filter(value => value.includes("PLAN_DONE parent"))).toHaveLength(1)
+  expect(writes.filter(value => value.includes("PARENT_DONE parent"))).toHaveLength(0)
+})

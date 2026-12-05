@@ -14,7 +14,12 @@ export function createV2Notifier(client: Client, location: LocationRef, delivery
     async info(sessionID) {
       try {
         const session = await client.session.get({ sessionID })
-        return { isChild: !!session.parentID, title: session.title ?? null, agentName: session.parentID ? session.agent ?? null : null }
+        return {
+          isChild: !!session.parentID,
+          title: session.title ?? null,
+          agentName: session.parentID ? session.agent ?? null : null,
+          agent: session.parentID ? null : session.agent ?? null,
+        }
       } catch {
         return { isChild: null, title: null }
       }

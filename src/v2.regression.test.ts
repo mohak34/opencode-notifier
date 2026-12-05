@@ -34,6 +34,7 @@ async function exercise(events: OpenCodeEvent[], options: {
   command?: boolean
   messageAge?: number
   agentName?: string
+  agent?: string
   sessionLocation?: { directory: string; workspaceID?: string }
   onGet?: () => void
   silent?: boolean
@@ -44,7 +45,7 @@ async function exercise(events: OpenCodeEvent[], options: {
     minDuration: options.minDuration ?? 0, volumes: { complete: options.muted ? 0 : 1 },
     command: { enabled: options.command ?? false, path: process.execPath, args: [commandScript, commandLog, "{event}"], minDuration: options.commandMinDuration ?? 0 },
     events: { session_started: false, client_connected: false, user_message: { notification: true }, complete: options.silent ? false : options.muted ? { sound: true, notification: false } : { notification: true }, subagent_complete: options.agentName ? { notification: true } : false },
-    messages: { user_message: "PROBE_USER {turn}", complete: "PROBE_DONE {turn}", error: "PROBE_ERROR {turn}", question: "PROBE_QUESTION {turn}", subagent_complete: "PROBE_AGENT {agentName} {turn}" },
+    messages: { user_message: "PROBE_USER {turn}", complete: "PROBE_DONE {turn}", plan_exit: "PROBE_PLAN {turn}", error: "PROBE_ERROR {turn}", question: "PROBE_QUESTION {turn}", subagent_complete: "PROBE_AGENT {agentName} {turn}" },
   }))
   const oldConfig = process.env.OPENCODE_NOTIFIER_CONFIG_PATH
   process.env.OPENCODE_NOTIFIER_CONFIG_PATH = configPath
@@ -61,7 +62,7 @@ async function exercise(events: OpenCodeEvent[], options: {
       get: async () => {
         options.onGet?.()
         if (options.missing) throw new Error("Session not found")
-        return { id: "session", title: "test", location: options.sessionLocation, ...(options.child ? { parentID: "parent", agent: options.agentName } : {}) }
+        return { id: "session", title: "test", location: options.sessionLocation, ...(options.child ? { parentID: "parent", agent: options.agentName } : { agent: options.agent }) }
       },
       context: async () => [{ id: "message", type: "user", text: "hello", time: { created: Date.now() - (options.messageAge ?? 1000) } } satisfies SessionMessageUser],
     },
@@ -107,6 +108,20 @@ test("deleted and unknown children never become top-level completion", async () 
 test("v2 execution success produces one completion, even on replay", async () => {
   const finished = event("session.execution.succeeded", { sessionID: "success" })
   expect((await exercise([event("session.execution.started", { sessionID: "success" }), finished, finished])).length).toBe(1)
+})
+
+test("a Plan agent completion is a plan event, not a build completion", async () => {
+  const output = await exercise([event("session.execution.succeeded", { sessionID: "plan" })], { agent: "plan" })
+  expect(output.filter(w => w.includes("PROBE_PLAN")).length).toBe(1)
+  expect(output.filter(w => w.includes("PROBE_DONE")).length).toBe(0)
+})
+
+test("a Build agent or missing agent completion stays a build completion", async () => {
+  const build = await exercise([event("session.execution.succeeded", { sessionID: "build" })], { agent: "build" })
+  const unknown = await exercise([event("session.execution.succeeded", { sessionID: "unknown-agent" })])
+  expect(build.filter(w => w.includes("PROBE_DONE")).length).toBe(1)
+  expect(build.filter(w => w.includes("PROBE_PLAN")).length).toBe(0)
+  expect(unknown.filter(w => w.includes("PROBE_DONE")).length).toBe(1)
 })
 
 test("terminals on one machine alert once for an event they both receive", async () => {
@@ -208,6 +223,12 @@ test("server owns commands; terminal owns popups; both honor duration", async ()
   expect(readFileSync(commandLog, "utf8")).toBe("complete\n")
 })
 
+test("a Plan agent completion runs the plan_exit command on the server", async () => {
+  writeFileSync(commandLog, "")
+  await exercise([event("session.execution.succeeded", { sessionID: "plan-command" })], { agent: "plan", command: true, delivery: "command" })
+  await waitForCommands(1)
+  expect(readFileSync(commandLog, "utf8")).toBe("plan_exit\n")
+})
 
 test("v2 subagent names come from session.agent, not the title", async () => {
   const output = await exercise([event("session.execution.succeeded", { sessionID: "agent" })], { child: true, agentName: "explore" })
