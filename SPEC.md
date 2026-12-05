@@ -33,7 +33,7 @@ On V2 one server can feed several clients. Each client and the server plugin han
 
 `command` is on for every event by default but only runs when `command.enabled` is true. `bell` is off by default.
 
-Only `permission`, `complete`, `error`, `question` and `subagent_complete` ship a sound file; `plan_exit` reuses the `complete` file. `session_started`, `user_message` and `client_connected` have no sound file but keep `sound` on by default, so setting a custom file under `sounds` is enough to hear them. Until then they play nothing.
+Only `permission`, `complete`, `error`, `question` and `subagent_complete` ship a sound file. `plan_exit`, `session_started`, `user_message` and `client_connected` have no sound file but keep `sound` on by default, so setting a custom file under `sounds` is enough to hear them. Until then they play nothing.
 
 ## Suppression
 
