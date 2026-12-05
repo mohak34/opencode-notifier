@@ -4,6 +4,8 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.3.3-beta.0] - 2026-12-05
+
 ### Fixed
 
 - On OpenCode 2, a session using the Plan agent finishing now raises `plan_exit` ("Plan ready for review") instead of the generic `complete` event (#162; issue #161).
