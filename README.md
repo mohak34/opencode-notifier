@@ -232,7 +232,7 @@ This example shows every setting with its default value. Per-event channel switc
 - `enableOnDesktop` - OpenCode 1 only: also alert when using the Desktop or Web app (default: false). Has no effect on OpenCode 2
 - `notificationSystem` - How popups are shown. On macOS pick `"osascript"` (default) or `"node-notifier"`. On any platform pick `"ghostty"` to use the Ghostty terminal's own popups. See [macOS](#macos-pick-your-notification-style) and [Ghostty](#ghostty-notifications)
 - `suppressGhosttySound` - macOS only: with `notificationSystem: "ghostty"`, skip the plugin's sound for events that also show a popup, because macOS already plays one with each Ghostty popup (default: false)
-- `minDuration` - Skip `complete` and `subagent_complete` alerts that come less than this many seconds after the last user message in that session (for a subagent, its task prompt) (default: 0, never skip). See [Minimum duration threshold](#minimum-duration-threshold)
+- `minDuration` - Skip `complete`, `subagent_complete` and `plan_exit` alerts that come less than this many seconds after the last user message in that session (for a subagent, its task prompt) (default: 0, never skip). See [Minimum duration threshold](#minimum-duration-threshold)
 - `deferCompleteUntilChildrenIdle` - Hold the `complete` alert while the session's subagents are still running, so you get one alert after the final answer instead of one each time it waits (default: false). See [Completion with child sessions](#completion-with-child-sessions)
 - `deferredCompleteTimeout` - Longest wait for subagents, in milliseconds, before a held `complete` alert is dropped (default: 900000, 15 minutes)
 - `command` - Run your own program on each event (default: off). See [Custom commands](#custom-commands)

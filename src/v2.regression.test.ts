@@ -94,6 +94,7 @@ test("synthetic, compaction and move inbox items are not user messages", async (
 
 test("one-second session is suppressed by minDuration=60", async () => {
   expect((await exercise([event("session.execution.succeeded", { sessionID: "duration" })], { minDuration: 60 })).length).toBe(0)
+  expect((await exercise([event("session.execution.succeeded", { sessionID: "plan-duration" })], { minDuration: 60, agent: "plan" })).length).toBe(0)
 })
 
 test("deleted and unknown children never become top-level completion", async () => {

@@ -117,7 +117,7 @@ export async function handleEvent(
   }
 
   if (
-    (eventType === "complete" || eventType === "subagent_complete") &&
+    (eventType === "complete" || eventType === "subagent_complete" || eventType === "plan_exit") &&
     typeof elapsedSeconds === "number" &&
     Number.isFinite(elapsedSeconds) &&
     elapsedSeconds < config.minDuration
