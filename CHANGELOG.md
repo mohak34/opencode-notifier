@@ -11,7 +11,7 @@ All notable changes to this project will be documented in this file.
 
 ### Upgrade notes
 
-- On OpenCode 2, a finished Plan run now shows the `plan_exit` popup with no sound by default, and custom commands receive `plan_exit` instead of `complete`. Set `sounds.plan_exit` to keep a sound, or `events.plan_exit: false` to turn plan alerts off. Build runs are unchanged.
+- On OpenCode 2, a finished Plan run now shows the `plan_exit` popup with no sound by default, and custom commands receive `plan_exit` instead of `complete`. Set `sounds.plan_exit` to a sound file (on Windows a `.wav`) to hear one, or `events.plan_exit: false` to turn plan alerts off. Build runs are unchanged.
 
 ### Contributors
 
