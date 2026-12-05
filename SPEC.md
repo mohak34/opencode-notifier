@@ -26,7 +26,7 @@ On V2 one server can feed several clients. Each client and the server plugin han
 | `error` | a session fails | sound, popup |
 | `user_cancelled` | the user aborts (ESC) | none |
 | `question` | the question tool opens | sound, popup |
-| `plan_exit` | the plan-exit tool runs | popup |
+| `plan_exit` | the V1 plan-exit tool runs, or a V2 session using the Plan agent finishes a run | popup |
 | `session_started` | a new top-level session is created | none |
 | `user_message` | the user submits a message in a top-level session | none |
 | `client_connected` | best effort, on plugin or terminal start | none |
@@ -40,7 +40,7 @@ Only `permission`, `complete`, `error`, `question` and `subagent_complete` ship 
 An event is delivered on a channel only if every check passes. The numbering groups the checks; it is not the order the code runs them in.
 
 1. The event and channel are enabled in config.
-2. `complete` and `subagent_complete`: the session ran longer than `minDuration`.
+2. `complete`, `subagent_complete` and `plan_exit`: the session ran longer than `minDuration`.
 3. `complete` with `deferCompleteUntilChildrenIdle`: a parent that goes idle with tracked child sessions running waits for them, at most `deferredCompleteTimeout`. Once none run, it waits a further 2 seconds for the parent to resume. A parent run cancels the alert, and the parent's next idle decides again, so a parent that resumes within those 2 seconds alerts once, after its final turn. A parent that resumes later alerts early and again after its final turn. A child that starts during those 2 seconds restarts the wait when it stops. An expired wait drops the alert.
 4. `permission`: the request is still pending after a 300 ms grace (auto-approved requests stay silent), and the same request has not already alerted.
 5. OpenCode 2 terminals: eligible clients with the session's family open in a tab or current route take priority over unrelated clients in the same project/workspace. They publish temporary presence with a one-second heartbeat; dead processes and presence older than five seconds are ignored. Among open-session owners, only the first to claim the event delivers. A terminal whose config enables no channel for the event does not claim it; a sound at volume 0, or with no custom or bundled file, counts as off. Focus is checked after the claim, so a focused winner stays silent and other terminals do not alert. Without an owner, a client still claims after a brief grace. Unavailable UI state or registry fails open to the existing claim. Claims and presence live in a directory under the user's temp directory. If that directory is not a real directory owned by the user and closed to writes by others, or a claim cannot be written, every terminal delivers. The temp directory itself is trusted.

@@ -18,6 +18,8 @@ export interface SessionInfo {
   isChild: boolean | null
   title: string | null
   agentName?: string | null
+  // Selected primary agent of a top-level session. V1 omits it.
+  agent?: string | null
 }
 
 export interface SessionAccess {
@@ -57,6 +59,7 @@ export function createNotifier(access: SessionAccess, directory: string, deliver
   // timer drops the alert at deferredCompleteTimeout; grace runs while no descendant is running. The
   // entry stays until delivery, so dropping it or clearing grace cancels an alert already in flight.
   const pending = new Map<string, {
+    event: EventType
     title: string | null
     key?: string
     timer: ReturnType<typeof setTimeout>
@@ -161,7 +164,7 @@ export function createNotifier(access: SessionAccess, directory: string, deliver
       if (deferred.grace || hasRunningChildren(id)) continue
       const grace = setTimeout(() => {
         const valid = () => pending.get(id) === deferred && deferred.grace === grace
-        void notify("complete", id, { title: deferred.title, key: deferred.key, valid, commit: () => drop(id) }).catch(() => undefined)
+        void notify(deferred.event, id, { title: deferred.title, key: deferred.key, valid, commit: () => drop(id) }).catch(() => undefined)
       }, CHILDREN_SETTLE_MS)
       grace.unref()
       deferred.grace = grace
@@ -177,6 +180,12 @@ export function createNotifier(access: SessionAccess, directory: string, deliver
     }
   }
 
+  // V2 has no plan-exit tool. A top-level session on the Plan agent reports a plan-ready event when its run ends.
+  function completionEvent(info: SessionInfo): EventType {
+    if (info.isChild) return "subagent_complete"
+    return info.agent === "plan" ? "plan_exit" : "complete"
+  }
+
   async function complete(sessionID: string, sequence: number, now: number, key?: string) {
     if (disposed || sequences.get(sessionID) !== sequence) return
     if (errors.delete(sessionID)) return
@@ -189,15 +198,16 @@ export function createNotifier(access: SessionAccess, directory: string, deliver
     if (info.isChild === null) return
     if (info.isChild) children.add(sessionID)
     const current = config()
+    const event = completionEvent(info)
     if (!info.isChild && current.deferCompleteUntilChildrenIdle && hasRunningChildren(sessionID)) {
-      if (!deliversAny(current, "complete")) return
+      if (!deliversAny(current, event)) return
       // Expiry drops the pending alert; it must not claim completion while work is still active.
       const timer = setTimeout(() => drop(sessionID), current.deferredCompleteTimeout)
       timer.unref()
-      pending.set(sessionID, { title: info.title, key, timer })
+      pending.set(sessionID, { event, title: info.title, key, timer })
       return
     }
-    await notify(info.isChild ? "subagent_complete" : "complete", sessionID, { title: info.title, now, key })
+    await notify(event, sessionID, { title: info.title, now, key })
   }
 
   // Bound tombstones and run state without discarding a live lookup or pending idle.

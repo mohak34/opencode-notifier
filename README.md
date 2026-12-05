@@ -57,7 +57,7 @@ Each kind of alert is an **event**. Each event can use four **channels**: `sound
 | `question` | OpenCode asks you a question | sound, popup | yes |
 | `subagent_complete` | a subagent (a child session the main session started) finishes | nothing | yes |
 | `user_cancelled` | you press ESC to stop a session | nothing | no |
-| `plan_exit` | a plan is ready for review (OpenCode 1 only) | popup | no |
+| `plan_exit` | a plan is ready for review | popup | no |
 | `session_started` | you start a new main session (not a subagent) | nothing | no |
 | `user_message` | you send a message in a main session | nothing | no |
 | `client_connected` | OpenCode starts (best effort) | nothing | no |
@@ -73,7 +73,7 @@ A few rules keep alerts from piling up:
 - **Same popup once.** The same popup text within one second shows once.
 - **Focus.** By default no sound, popup, or bell fires while you are looking at the OpenCode terminal (on OpenCode 1, no command either). See [Focus detection](#focus-detection).
 
-OpenCode 2 has no plan-ready signal, so `plan_exit` never fires there. `client_connected` fires when the terminal starts (for sounds and popups) or when the server starts (for commands); it does not fire on every reconnect.
+`plan_exit` fires when the plan-exit tool runs on OpenCode 1, or when a session using the Plan agent finishes a run on OpenCode 2. `client_connected` fires when the terminal starts (for sounds and popups) or when the server starts (for commands); it does not fire on every reconnect.
 
 ## Setup by platform
 
@@ -232,7 +232,7 @@ This example shows every setting with its default value. Per-event channel switc
 - `enableOnDesktop` - OpenCode 1 only: also alert when using the Desktop or Web app (default: false). Has no effect on OpenCode 2
 - `notificationSystem` - How popups are shown. On macOS pick `"osascript"` (default) or `"node-notifier"`. On any platform pick `"ghostty"` to use the Ghostty terminal's own popups. See [macOS](#macos-pick-your-notification-style) and [Ghostty](#ghostty-notifications)
 - `suppressGhosttySound` - macOS only: with `notificationSystem: "ghostty"`, skip the plugin's sound for events that also show a popup, because macOS already plays one with each Ghostty popup (default: false)
-- `minDuration` - Skip `complete` and `subagent_complete` alerts that come less than this many seconds after the last user message in that session (for a subagent, its task prompt) (default: 0, never skip). See [Minimum duration threshold](#minimum-duration-threshold)
+- `minDuration` - Skip `complete`, `subagent_complete` and `plan_exit` alerts that come less than this many seconds after the last user message in that session (for a subagent, its task prompt) (default: 0, never skip). See [Minimum duration threshold](#minimum-duration-threshold)
 - `deferCompleteUntilChildrenIdle` - Hold the `complete` alert while the session's subagents are still running, so you get one alert after the final answer instead of one each time it waits (default: false). See [Completion with child sessions](#completion-with-child-sessions)
 - `deferredCompleteTimeout` - Longest wait for subagents, in milliseconds, before a held `complete` alert is dropped (default: 900000, 15 minutes)
 - `command` - Run your own program on each event (default: off). See [Custom commands](#custom-commands)
@@ -548,7 +548,7 @@ If you test a platform marked "Untested", please open an issue and say whether i
 
 ## Minimum duration threshold
 
-Skip the "done" alert for quick answers. With this, a `complete` or `subagent_complete` that comes less than 10 seconds after the last user message in that session fires no sound, popup, bell, or command:
+Skip the "done" alert for quick answers. With this, a `complete`, `subagent_complete` or `plan_exit` that comes less than 10 seconds after the last user message in that session fires no sound, popup, bell, or command:
 
 ```json
 {
