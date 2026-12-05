@@ -339,7 +339,7 @@ Use your own sound files:
 - macOS: `.wav` and `.mp3` work
 - Linux: depends on the player. `.mp3` needs `mpv` or `ffplay`; `aplay` only plays `.wav`
 - Windows: only `.wav` works
-- If the file doesn't exist, the built-in sound plays instead. Only `permission`, `complete`, `error`, `question`, and `subagent_complete` have a built-in sound; the other events stay silent
+- If the file doesn't exist, the built-in sound plays instead. Only `permission`, `complete`, `error`, `question`, `subagent_complete`, and `plan_exit` (which reuses the `complete` sound) have a built-in sound; the other events stay silent
 - Keep your sound files outside OpenCode's cache (`~/.cache/opencode`). That folder changes with each plugin update, so a path into it breaks
 
 ### Volumes
@@ -834,7 +834,7 @@ If native notification delivery crashes OpenCode, disable native notifications a
 
 - Check that your config file is valid JSON. One stray comma makes the plugin ignore the whole file.
 - Check `suppressWhenFocused`: by default nothing fires while the OpenCode terminal is in front. Set it to `false` to always alert.
-- Only `permission`, `complete`, `error`, `question`, and `subagent_complete` have a built-in sound. Other events need a file under [Sounds](#sounds).
+- Only `permission`, `complete`, `error`, `question`, `subagent_complete`, and `plan_exit` (which reuses the `complete` sound) have a built-in sound. Other events need a file under [Sounds](#sounds).
 - On OpenCode 1, check `enableOnDesktop`: it defaults to `false`. On OpenCode 2, Desktop/Web and headless clients use server commands; local sounds and popups require the terminal component described above.
 - Follow the version-specific checks under [Updating](#updating). OpenCode 1 and OpenCode 2 use different cache layouts.
 
