@@ -384,7 +384,7 @@ export function loadConfig(): NotifierConfig {
         error: userConfig.sounds?.error ?? DEFAULT_CONFIG.sounds.error,
         question: userConfig.sounds?.question ?? DEFAULT_CONFIG.sounds.question,
         user_cancelled: userConfig.sounds?.user_cancelled ?? DEFAULT_CONFIG.sounds.user_cancelled,
-        plan_exit: userConfig.sounds?.plan_exit ?? DEFAULT_CONFIG.sounds.plan_exit,
+        plan_exit: userConfig.sounds?.plan_exit ?? userConfig.sounds?.complete ?? DEFAULT_CONFIG.sounds.plan_exit,
         session_started: userConfig.sounds?.session_started ?? DEFAULT_CONFIG.sounds.session_started,
         user_message: userConfig.sounds?.user_message ?? DEFAULT_CONFIG.sounds.user_message,
         client_connected: userConfig.sounds?.client_connected ?? DEFAULT_CONFIG.sounds.client_connected,

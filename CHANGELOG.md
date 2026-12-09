@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Fixed
+
+- Plan-ready alerts (`plan_exit`) now play the `complete` sound by default, on both OpenCode 1 and 2. Since 1.3.3, finished Plan runs on OpenCode 2 showed a popup with no sound (issue #163).
+
+### Upgrade notes
+
+- On OpenCode 1, plan-ready alerts were silent by default and now play the same sound, so both versions behave alike. Set `events.plan_exit.sound: false` to turn the sound off, or `sounds.plan_exit` to use a different file. If you already set `sounds.plan_exit`, nothing changes.
+
+### Contributors
+
+- Thanks to @lingfish for reporting the silent plan alerts in #163.
+
 ## [1.3.3] - 2026-12-05
 
 ### Fixed

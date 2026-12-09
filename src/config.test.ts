@@ -227,6 +227,16 @@ describe("Config", () => {
     expect(getSoundVolume(config, "plan_exit")).toBe(0.35)
   })
 
+  test("plan_exit uses a custom complete sound until it has its own", async () => {
+    const { loadConfig, getSoundPath } = await import("./config")
+
+    writeFileSync(testConfigPath, JSON.stringify({ sounds: { complete: "/tmp/done.wav", plan_exit: null } }))
+    expect(getSoundPath(loadConfig(), "plan_exit")).toBe("/tmp/done.wav")
+
+    writeFileSync(testConfigPath, JSON.stringify({ sounds: { complete: "/tmp/done.wav", plan_exit: "/tmp/plan.wav" } }))
+    expect(getSoundPath(loadConfig(), "plan_exit")).toBe("/tmp/plan.wav")
+  })
+
   test("loadConfig defaults new high-frequency events to sound only", async () => {
     const { loadConfig, isEventSoundEnabled, isEventNotificationEnabled } = await import("./config")
     const config = loadConfig()
