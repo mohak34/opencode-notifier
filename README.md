@@ -57,7 +57,7 @@ Each kind of alert is an **event**. Each event can use four **channels**: `sound
 | `question` | OpenCode asks you a question | sound, popup | yes |
 | `subagent_complete` | a subagent (a child session the main session started) finishes | nothing | yes |
 | `user_cancelled` | you press ESC to stop a session | nothing | no |
-| `plan_exit` | a plan is ready for review | popup | no |
+| `plan_exit` | a plan is ready for review | sound, popup | yes (same as `complete`) |
 | `session_started` | you start a new main session (not a subagent) | nothing | no |
 | `user_message` | you send a message in a main session | nothing | no |
 | `client_connected` | OpenCode starts (best effort) | nothing | no |
@@ -339,7 +339,8 @@ Use your own sound files:
 - macOS: `.wav` and `.mp3` work
 - Linux: depends on the player. `.mp3` needs `mpv` or `ffplay`; `aplay` only plays `.wav`
 - Windows: only `.wav` works
-- If the file doesn't exist, the built-in sound plays instead. Only `permission`, `complete`, `error`, `question`, and `subagent_complete` have a built-in sound; the other events stay silent
+- `plan_exit` uses your `complete` sound unless you give it its own
+- If the file doesn't exist, the built-in sound plays instead. Only `permission`, `complete`, `error`, `question`, `subagent_complete`, and `plan_exit` (which reuses the `complete` sound) have a built-in sound; the other events stay silent
 - Keep your sound files outside OpenCode's cache (`~/.cache/opencode`). That folder changes with each plugin update, so a path into it breaks
 
 ### Volumes
@@ -834,7 +835,7 @@ If native notification delivery crashes OpenCode, disable native notifications a
 
 - Check that your config file is valid JSON. One stray comma makes the plugin ignore the whole file.
 - Check `suppressWhenFocused`: by default nothing fires while the OpenCode terminal is in front. Set it to `false` to always alert.
-- Only `permission`, `complete`, `error`, `question`, and `subagent_complete` have a built-in sound. Other events need a file under [Sounds](#sounds).
+- Only `permission`, `complete`, `error`, `question`, `subagent_complete`, and `plan_exit` (which reuses the `complete` sound) have a built-in sound. Other events need a file under [Sounds](#sounds).
 - On OpenCode 1, check `enableOnDesktop`: it defaults to `false`. On OpenCode 2, Desktop/Web and headless clients use server commands; local sounds and popups require the terminal component described above.
 - Follow the version-specific checks under [Updating](#updating). OpenCode 1 and OpenCode 2 use different cache layouts.
 
