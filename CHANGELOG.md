@@ -4,9 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.4.0-beta.0] - 2026-12-12
+
 ### Added
 
-- `/notify` turns every alert off or back on from inside OpenCode, on both OpenCode 1 and 2. It is also in the command palette as **Toggle notifications**, covers every OpenCode window that shares your config folder, and stays off across restarts until toggled back. On OpenCode 1, also list the package in `tui.json` to get the command (issue #84).
+- `/notify` turns every alert off or back on from inside OpenCode, on both OpenCode 1 and 2. It is also in the command palette as **Toggle notifications**, covers every OpenCode window that shares your config folder, and stays off across restarts until toggled back. On OpenCode 1, also list the package in `tui.json` to get the command (#165; issue #84).
 
 ### Upgrade notes
 
