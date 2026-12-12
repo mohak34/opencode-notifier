@@ -13,6 +13,7 @@ One package serves two hosts. Users add the same package name; nothing selects a
 | Sound, popup, bell, focus | server plugin | terminal component |
 | Event commands | server plugin, subject to focus suppression | server, once per event, even with no terminal open, not subject to focus |
 | Click commands | server plugin | terminal component |
+| `/notify` toggle | terminal (`./tui`) | terminal component |
 
 On V2 one server can feed several clients. Each client and the server plugin handle only events for sessions in their own directory and workspace, taken from the event's location or, when it has none, from the session. If the session lookup fails, the event is delivered.
 
@@ -39,7 +40,7 @@ Only `permission`, `complete`, `error`, `question` and `subagent_complete` ship 
 
 An event is delivered on a channel only if every check passes. The numbering groups the checks; it is not the order the code runs them in.
 
-1. The event and channel are enabled in config.
+1. The event and channel are enabled in config, and `/notify` has not turned alerts off. Off means a file named `opencode-notifier-muted` exists next to the config, checked on every event; no file means on. It mutes every channel on every host that uses that config folder, and lasts until toggled back.
 2. `complete`, `subagent_complete` and `plan_exit`: the session ran longer than `minDuration`.
 3. `complete` with `deferCompleteUntilChildrenIdle`: a parent that goes idle with tracked child sessions running waits for them, at most `deferredCompleteTimeout`. Once none run, it waits a further 2 seconds for the parent to resume. A parent run cancels the alert, and the parent's next idle decides again, so a parent that resumes within those 2 seconds alerts once, after its final turn. A parent that resumes later alerts early and again after its final turn. A child that starts during those 2 seconds restarts the wait when it stops. An expired wait drops the alert.
 4. `permission`: the request is still pending after a 300 ms grace (auto-approved requests stay silent), and the same request has not already alerted.

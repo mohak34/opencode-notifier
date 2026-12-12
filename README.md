@@ -75,6 +75,22 @@ A few rules keep alerts from piling up:
 
 `plan_exit` fires when the plan-exit tool runs on OpenCode 1, or when a session using the Plan agent finishes a run on OpenCode 2. `client_connected` fires when the terminal starts (for sounds and popups) or when the server starts (for commands); it does not fire on every reconnect.
 
+## Turn alerts off for a while
+
+Type `/notify` in OpenCode to turn every alert off: sounds, popups, bells and commands. Run it again to turn them back on. It is also in the command palette as **Toggle notifications**. A toast says which way it went.
+
+The switch covers every OpenCode window and server that uses the same config folder, and it stays off after a restart until you run `/notify` again. Turning alerts off creates an empty file, `opencode-notifier-muted`, next to your config file; deleting it also turns alerts back on. Your config file is never rewritten.
+
+On OpenCode 1, `/notify` comes from the plugin's terminal part, which OpenCode 1 loads only from `tui.json`. Add the package there too, next to your `opencode.json` (usually `~/.config/opencode/tui.json`):
+
+```json
+{
+  "plugin": ["@mohak34/opencode-notifier@latest"]
+}
+```
+
+OpenCode 2 needs nothing extra. A server on another machine has its own config folder, so the switch does not reach it.
+
 ## Setup by platform
 
 **macOS**: Nothing to do, works out of the box. Shows the Script Editor icon.
