@@ -37,7 +37,10 @@ test("toggling creates and removes the mute file and leaves the turn counter alo
   expect(JSON.parse(readFileSync(getStatePath(), "utf-8"))).toEqual({ turn: 7 })
 })
 
-test("an unwritable config folder reports the failure", () => {
+test("a missing config folder is created, and an unwritable one reports the failure", () => {
+  process.env.OPENCODE_NOTIFIER_CONFIG_PATH = join(directory, "missing", "config.json")
+  expect(toggleNotifications().variant).toBe("warning")
+  expect(isMuted()).toBe(true)
   process.env.OPENCODE_NOTIFIER_CONFIG_PATH = join(configPath, "nested", "config.json")
   expect(toggleNotifications().variant).toBe("error")
 })

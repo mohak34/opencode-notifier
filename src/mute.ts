@@ -1,4 +1,4 @@
-import { existsSync, unlinkSync, writeFileSync } from "fs"
+import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "fs"
 import { dirname, join } from "path"
 import { getStatePath } from "./config"
 
@@ -33,6 +33,7 @@ export function toggleNotifications(): ToggleResult {
       unlinkSync(path)
       return { message: "Notifications on", variant: "success" }
     }
+    mkdirSync(dirname(path), { recursive: true })
     writeFileSync(path, "")
     return { message: "Notifications off until you run /notify again", variant: "warning" }
   } catch {
