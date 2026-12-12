@@ -79,7 +79,7 @@ A few rules keep alerts from piling up:
 
 Type `/notify` in OpenCode to turn every alert off: sounds, popups, bells and commands. Run it again to turn them back on. It is also in the command palette as **Toggle notifications**. A toast says which way it went.
 
-The switch covers every OpenCode window and server on the machine, and it stays off after a restart until you run `/notify` again. It is stored as `enabled` in `opencode-notifier-state.json` next to your config file, so deleting that file also turns alerts back on. Your config file is never rewritten.
+The switch covers every OpenCode window and server that uses the same config folder, and it stays off after a restart until you run `/notify` again. Turning alerts off creates an empty file, `opencode-notifier-muted`, next to your config file; deleting it also turns alerts back on. Your config file is never rewritten.
 
 On OpenCode 1, `/notify` comes from the plugin's terminal part, which OpenCode 1 loads only from `tui.json`. Add the package there too, next to your `opencode.json` (usually `~/.config/opencode/tui.json`):
 
@@ -89,7 +89,7 @@ On OpenCode 1, `/notify` comes from the plugin's terminal part, which OpenCode 1
 }
 ```
 
-OpenCode 2 needs nothing extra. A server on another machine reads its own state file, so the switch does not reach it.
+OpenCode 2 needs nothing extra. A server on another machine has its own config folder, so the switch does not reach it.
 
 ## Setup by platform
 

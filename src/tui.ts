@@ -3,8 +3,8 @@ import { captureStartupWindowId } from "./focus"
 import { disposeLinuxNotifications } from "./notify"
 import { createV2Notifier } from "./v2"
 import { createTerminalClients } from "./terminal-clients"
-import { TOGGLE_COMMAND, toggleNotifications } from "./state"
-import type { ToggleResult } from "./state"
+import { TOGGLE_COMMAND, toggleNotifications } from "./mute"
+import type { ToggleResult } from "./mute"
 
 const setup: Plugin.Definition["setup"] = async (ctx) => {
   let location = ctx.location ?? ctx.data.location.default()

@@ -2,7 +2,7 @@ import { basename } from "path"
 import { loadConfig } from "./config"
 import type { EventType, NotifierConfig } from "./config"
 import { claimDelivery } from "./claim"
-import { loadState } from "./state"
+import { isMuted } from "./mute"
 import { deliversAny, extractAgentNameFromSessionTitle, handleEvent, shouldResolveSessionContextForEvent } from "./delivery"
 import { debugFocusState as debug } from "./focus"
 import { shouldSuppressPermissionAlert, prunePermissionAlertState } from "./permission-dedupe"
@@ -106,7 +106,7 @@ export function createNotifier(access: SessionAccess, directory: string, deliver
   async function notify(event: EventType, sessionID: string | null = null, { title, now = Date.now(), key, valid = () => true, commit }: NotifyOptions = {}) {
     if (disposed) return
     // The `/notify` switch mutes every channel. A dropped alert still commits, so deferred state clears.
-    if (!loadState().enabled) {
+    if (isMuted()) {
       debug(`${event}: notifications turned off with /notify, skipping`)
       if (valid()) commit?.()
       return

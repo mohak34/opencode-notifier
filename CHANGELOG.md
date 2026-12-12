@@ -6,11 +6,11 @@ All notable changes to this project will be documented in this file.
 
 ### Added
 
-- `/notify` turns every alert off or back on from inside OpenCode, on both OpenCode 1 and 2. It is also in the command palette as **Toggle notifications**, covers every OpenCode window on the machine, and stays off across restarts until toggled back. On OpenCode 1, also list the package in `tui.json` to get the command (issue #84).
+- `/notify` turns every alert off or back on from inside OpenCode, on both OpenCode 1 and 2. It is also in the command palette as **Toggle notifications**, covers every OpenCode window that shares your config folder, and stays off across restarts until toggled back. On OpenCode 1, also list the package in `tui.json` to get the command (issue #84).
 
 ### Upgrade notes
 
-- Alerts stay on unless you run `/notify`. The state file keeps its `turn` counter and gains an `enabled` value.
+- Alerts stay on unless you run `/notify`, which creates `opencode-notifier-muted` next to your config while alerts are off.
 
 ### Contributors
 
