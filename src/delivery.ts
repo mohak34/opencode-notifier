@@ -1,4 +1,3 @@
-import { readFileSync, writeFileSync } from "fs"
 import {
   isEventSoundEnabled,
   isEventNotificationEnabled,
@@ -9,10 +8,10 @@ import {
   getSoundVolume,
   getIconPath,
   interpolateMessage,
-  getStatePath,
   CHANNELS,
 } from "./config"
 import type { Channel, EventType, MessageContext, NotifierConfig } from "./config"
+import { loadState, saveState } from "./state"
 import { sendNotification } from "./notify"
 import { playSound, getSoundFilePath } from "./sound"
 import { ringBell } from "./bell"
@@ -21,29 +20,12 @@ import { isTerminalFocused, focusTerminal, isTerminalJumpBackSupported, debugFoc
 
 let globalTurnCount: number | null = null
 
-function loadTurnCount(): number {
-  try {
-    const content = readFileSync(getStatePath(), "utf-8")
-    const state = JSON.parse(content)
-    if (typeof state.turn === "number" && Number.isFinite(state.turn) && state.turn >= 0) {
-      return state.turn
-    }
-  } catch {}
-  return 0
-}
-
-function saveTurnCount(count: number): void {
-  try {
-    writeFileSync(getStatePath(), JSON.stringify({ turn: count }))
-  } catch {}
-}
-
 function incrementTurnCount(): number {
   if (globalTurnCount === null) {
-    globalTurnCount = loadTurnCount()
+    globalTurnCount = loadState().turn
   }
   globalTurnCount++
-  saveTurnCount(globalTurnCount)
+  saveState({ turn: globalTurnCount })
   return globalTurnCount
 }
 

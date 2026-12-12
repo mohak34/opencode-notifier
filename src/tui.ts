@@ -3,6 +3,8 @@ import { captureStartupWindowId } from "./focus"
 import { disposeLinuxNotifications } from "./notify"
 import { createV2Notifier } from "./v2"
 import { createTerminalClients } from "./terminal-clients"
+import { TOGGLE_COMMAND, toggleNotifications } from "./state"
+import type { ToggleResult } from "./state"
 
 const setup: Plugin.Definition["setup"] = async (ctx) => {
   let location = ctx.location ?? ctx.data.location.default()
@@ -33,6 +35,23 @@ const setup: Plugin.Definition["setup"] = async (ctx) => {
   }
   let notifier = createV2Notifier(ctx.client, location, "terminal", hooks)
   let disposed = false
+  try {
+    ctx.keymap?.layer?.(() => ({
+      mode: "global",
+      commands: [{
+        id: TOGGLE_COMMAND.id,
+        title: TOGGLE_COMMAND.title,
+        description: TOGGLE_COMMAND.description,
+        group: TOGGLE_COMMAND.group,
+        palette: true,
+        slash: { name: TOGGLE_COMMAND.slash },
+        run() {
+          const { message, variant } = toggleNotifications()
+          try { ctx.ui?.toast?.show({ title: "opencode-notifier", message, variant }) } catch {}
+        },
+      }],
+    }))
+  } catch {}
   const stop = ctx.data.listen(({ details }) => {
     if (disposed) return
     void clients.refresh()
@@ -54,9 +73,40 @@ const setup: Plugin.Definition["setup"] = async (ctx) => {
   }
 }
 
+type V1Toast = { title?: string; message: string; variant?: ToggleResult["variant"] }
+
+// The slice of the OpenCode 1 TUI API the toggle uses. Releases before keymap.registerLayer only
+// have the deprecated api.command, so both are optional.
+interface V1Api {
+  keymap?: {
+    registerLayer?(layer: {
+      commands: { namespace: string; name: string; title: string; desc: string; category: string; slashName: string; run(): void }[]
+    }): () => void
+  }
+  command?: {
+    register(commands: () => { value: string; title: string; description: string; category: string; slash: { name: string }; onSelect(): void }[]): () => void
+  }
+  ui?: { toast?(toast: V1Toast): void }
+  lifecycle?: { onDispose?(dispose: () => void): void }
+}
+
+// V1 delivers from its server entrypoint. Its TUI only adds the /notify toggle.
+async function v1(api: V1Api) {
+  try {
+    const run = () => {
+      const { message, variant } = toggleNotifications()
+      try { api.ui?.toast?.({ title: "opencode-notifier", message, variant }) } catch {}
+    }
+    const { id, slash, title, description, group } = TOGGLE_COMMAND
+    const off = api.keymap?.registerLayer
+      ? api.keymap.registerLayer({ commands: [{ namespace: "palette", name: id, title, desc: description, category: group, slashName: slash, run }] })
+      : api.command?.register(() => [{ value: id, title, description, category: group, slash: { name: slash }, onSelect: run }])
+    if (off) api.lifecycle?.onDispose?.(off)
+  } catch {}
+}
+
 export default {
   id: "opencode-notifier",
-  // V1 discovers ./tui too. Its server entrypoint already handles delivery.
-  tui: async () => {},
+  tui: v1,
   setup,
 }
