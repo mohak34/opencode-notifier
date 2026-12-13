@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
-## [1.4.0-beta.0] - 2026-12-12
+## [1.4.0] - 2026-12-13
 
 ### Added
 
