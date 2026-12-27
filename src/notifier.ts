@@ -6,6 +6,7 @@ import { isMuted } from "./mute"
 import { deliversAny, extractAgentNameFromSessionTitle, handleEvent, shouldResolveSessionContextForEvent } from "./delivery"
 import { debugFocusState as debug } from "./focus"
 import { shouldSuppressPermissionAlert, prunePermissionAlertState } from "./permission-dedupe"
+import { recordNotifierEventToClaudeMem } from "./claude-mem"
 
 // Allow immediate auto-approval to settle before checking the pending list.
 export const PERMISSION_PENDING_GRACE_MS = 300
@@ -35,6 +36,7 @@ export interface DeliveryHooks {
   // valid() is checked right before the claim is recorded, so a canceled alert leaves its key free for a retry.
   claim?: (key: string, sessionID: string | null, valid: () => boolean) => Promise<boolean>
   focusSession?: (sessionID: string) => void
+  claudeMemFetch?: typeof globalThis.fetch
 }
 
 // key identifies the host event behind an alert. Terminals on one machine share it, so only one delivers.
@@ -112,16 +114,31 @@ export function createNotifier(access: SessionAccess, directory: string, deliver
       return
     }
     const current = config()
-    // Do not count a server event that has no command to deliver.
-    if (delivery === "command" && (!current.command.enabled || !current.command.path || !current.events[event].command)) return
+    const runCommand =
+      delivery !== "command" ||
+      (current.command.enabled && Boolean(current.command.path) && current.events[event].command)
+    const runClaudeMem =
+      delivery !== "terminal" &&
+      current.claudeMem.enabled &&
+      current.claudeMem.allowSave &&
+      current.claudeMem.events.includes(event)
+    // Do not count a server event that has neither a command nor an enabled Claude-Mem hook to run.
+    if (!runCommand && !runClaudeMem) return
     const lifecycleEvent = event === "session_started" || event === "user_message"
     let elapsed: number | null = null
-    if (!lifecycleEvent && sessionID && (current.minDuration > 0 || (current.command.enabled && (current.command.minDuration ?? 0) > 0))) {
+    if (
+      !lifecycleEvent &&
+      sessionID &&
+      (runClaudeMem || current.minDuration > 0 || (current.command.enabled && (current.command.minDuration ?? 0) > 0))
+    ) {
       elapsed = await access.elapsed(sessionID, now)
     }
     let sessionTitle = title ?? null
     let agentName: string | null = null
-    if (sessionID && ((!sessionTitle && current.showSessionTitle) || shouldResolveSessionContextForEvent(current, event))) {
+    if (
+      sessionID &&
+      ((!sessionTitle && current.showSessionTitle) || (runCommand && shouldResolveSessionContextForEvent(current, event)))
+    ) {
       const info = await access.info(sessionID)
       sessionTitle ??= info.title
       agentName = info.agentName ?? null
@@ -138,7 +155,25 @@ export function createNotifier(access: SessionAccess, directory: string, deliver
     if (disposed || !valid()) return
     commit?.()
     const project = directory ? (current.showFullPath ? directory : basename(directory)) : null
-    await handleEvent(current, event, project, elapsed, sessionTitle, sessionID, agentName ?? extractAgentNameFromSessionTitle(sessionTitle), hooks.focusSession)
+    const resolvedAgentName = agentName ?? extractAgentNameFromSessionTitle(sessionTitle)
+    if (runClaudeMem) {
+      void recordNotifierEventToClaudeMem(
+        current,
+        {
+          event,
+          projectName: project,
+          elapsedSeconds: elapsed,
+          sessionTitle: current.showSessionTitle ? sessionTitle : null,
+          sessionID,
+          agentName: resolvedAgentName,
+          directory,
+        },
+        hooks.claudeMemFetch,
+      ).catch(() => undefined)
+    }
+    if (runCommand) {
+      await handleEvent(current, event, project, elapsed, sessionTitle, sessionID, resolvedAgentName, hooks.focusSession)
+    }
   }
 
   function track(sessionID: string, parentID?: string | null) {

@@ -45,6 +45,17 @@ export interface WindowsConfig {
   scenario: WindowsScenario
 }
 
+export interface ClaudeMemConfig {
+  enabled: boolean
+  workerUrl: string
+  project: string | null
+  token: string | null
+  allowRemote: boolean
+  allowSave: boolean
+  events: EventType[]
+  timeoutMs: number
+}
+
 export interface MessageContext {
   sessionTitle?: string | null
   agentName?: string | null
@@ -77,6 +88,7 @@ export interface NotifierConfig {
   deferredCompleteTimeout: number
   command: CommandConfig
   onClickCommand: Pick<CommandConfig, "enabled" | "path" | "args">
+  claudeMem: ClaudeMemConfig
   events: {
     permission: EventConfig
     complete: EventConfig
@@ -166,6 +178,16 @@ const DEFAULT_CONFIG: NotifierConfig = {
     minDuration: 0,
   },
   onClickCommand: { enabled: false, path: "" },
+  claudeMem: {
+    enabled: false,
+    workerUrl: "http://127.0.0.1:37777",
+    project: null,
+    token: null,
+    allowRemote: false,
+    allowSave: false,
+    events: ["complete", "error", "plan_exit"],
+    timeoutMs: 2_500,
+  },
   events: {
     permission: { ...DEFAULT_EVENT_CONFIG },
     complete: { ...DEFAULT_EVENT_CONFIG },
@@ -285,6 +307,39 @@ function parseCommandConfig(value: unknown): CommandConfig {
   }
 }
 
+const VALID_EVENT_TYPES = new Set<EventType>([
+  "permission",
+  "complete",
+  "subagent_complete",
+  "error",
+  "question",
+  "user_cancelled",
+  "plan_exit",
+  "session_started",
+  "user_message",
+  "client_connected",
+])
+
+function parseClaudeMemConfig(value: unknown): ClaudeMemConfig {
+  const cfg = value && typeof value === "object" ? value as Record<string, unknown> : {}
+  const rawEvents = Array.isArray(cfg.events)
+    ? cfg.events.filter((item): item is EventType => typeof item === "string" && VALID_EVENT_TYPES.has(item as EventType))
+    : null
+  return {
+    enabled: cfg.enabled === true,
+    workerUrl: typeof cfg.workerUrl === "string" ? cfg.workerUrl : DEFAULT_CONFIG.claudeMem.workerUrl,
+    project: typeof cfg.project === "string" ? cfg.project : DEFAULT_CONFIG.claudeMem.project,
+    token: typeof cfg.token === "string" ? cfg.token : DEFAULT_CONFIG.claudeMem.token,
+    allowRemote: cfg.allowRemote === true,
+    allowSave: cfg.allowSave === true,
+    events: rawEvents ?? [...DEFAULT_CONFIG.claudeMem.events],
+    timeoutMs:
+      typeof cfg.timeoutMs === "number" && Number.isFinite(cfg.timeoutMs) && cfg.timeoutMs > 0
+        ? Math.min(cfg.timeoutMs, 60_000)
+        : DEFAULT_CONFIG.claudeMem.timeoutMs,
+  }
+}
+
 export function loadConfig(): NotifierConfig {
   const configPath = getConfigPath()
 
@@ -353,6 +408,7 @@ export function loadConfig(): NotifierConfig {
         ? Math.min(userConfig.deferredCompleteTimeout, 2_147_483_647) : DEFAULT_CONFIG.deferredCompleteTimeout,
       command: parseCommandConfig(userConfig.command),
       onClickCommand: parseCommandConfig(userConfig.onClickCommand),
+      claudeMem: parseClaudeMemConfig(userConfig.claudeMem),
       events: {
         permission: parseEventConfig(userConfig.events?.permission ?? userConfig.permission, defaultWithGlobal),
         complete: parseEventConfig(userConfig.events?.complete ?? userConfig.complete, defaultWithGlobal),

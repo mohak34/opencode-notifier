@@ -55,6 +55,7 @@ An event is delivered on a channel only if every check passes. The numbering gro
 - On WSL in Windows Terminal (`WT_SESSION` set), capture the foreground Windows Terminal window at startup, or the sole terminal window if unambiguous. Suppress only while the captured window and process still exist and that window is foreground, subject to existing pane checks. Never recapture at event time or use Windows focus for an SSH client. Unknown targets and failed queries deliver alerts. Queries are asynchronous and bounded to five seconds. This is window-level detection; Windows Terminal tabs are not distinguished. V1 and V2 terminal delivery share this check; V2 server commands remain independent of focus.
 - A missing or invalid config file means defaults. With `OPENCODE_NOTIFIER_DEBUG=1`, an invalid file logs why it was ignored. Config path: `OPENCODE_NOTIFIER_CONFIG_PATH`, else `~/.config/opencode/opencode-notifier.json`.
 - Unset new options reproduce the previous release's behavior.
+- Optional `claudeMem` integration stays disabled by default (`enabled: false`, `allowSave: false`, `allowRemote: false`) and runs non-blockingly on OpenCode 1 and OpenCode 2 server delivery (`delivery !== "terminal"`) only when explicitly configured with a non-empty `project`.
 - A volume of `0` skips playback on every platform.
 
 ## Linux notification actions

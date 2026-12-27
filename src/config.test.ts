@@ -440,4 +440,36 @@ describe("Config", () => {
 
     expect(statePath).toEndWith("opencode-notifier-state.json")
   })
+
+  test("loadConfig defaults claudeMem off and parses opt-in settings", async () => {
+    const { loadConfig } = await import("./config")
+    const defaults = loadConfig()
+    expect(defaults.claudeMem).toEqual({
+      enabled: false,
+      workerUrl: "http://127.0.0.1:37777",
+      project: null,
+      token: null,
+      allowRemote: false,
+      allowSave: false,
+      events: ["complete", "error", "plan_exit"],
+      timeoutMs: 2500,
+    })
+
+    writeFileSync(testConfigPath, JSON.stringify({
+      claudeMem: {
+        enabled: true,
+        allowSave: true,
+        project: "my-proj",
+        events: ["complete", "not_an_event", "error"],
+        timeoutMs: 4000,
+      },
+    }))
+    const parsed = loadConfig()
+    expect(parsed.claudeMem.enabled).toBe(true)
+    expect(parsed.claudeMem.allowSave).toBe(true)
+    expect(parsed.claudeMem.allowRemote).toBe(false)
+    expect(parsed.claudeMem.project).toBe("my-proj")
+    expect(parsed.claudeMem.events).toEqual(["complete", "error"])
+    expect(parsed.claudeMem.timeoutMs).toBe(4000)
+  })
 })

@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+### Added
+
+- Optional, disabled-by-default `claudeMem` bridge (`src/claude-mem.ts`) for OpenCode 1 and OpenCode 2 server events, scrubbing `<private>` blocks and secrets before saving to a local `:37777` worker with fail-closed `project` isolation.
+
 ## [1.4.0] - 2026-12-13
 
 ### Added

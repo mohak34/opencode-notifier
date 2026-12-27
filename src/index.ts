@@ -3,6 +3,7 @@ import type { Plugin, PluginModule } from "@opencode-ai/plugin"
 import { loadConfig } from "./config"
 import { captureStartupWindowId } from "./focus"
 import { createNotifier } from "./notifier"
+import type { DeliveryHooks } from "./notifier"
 import { setupV2 } from "./v2"
 export { extractAgentNameFromSessionTitle } from "./delivery"
 export { PERMISSION_PENDING_GRACE_MS } from "./notifier"
@@ -103,10 +104,12 @@ function getMessageUpdatedInfo(event: unknown): MessageUpdatedInfo {
   }
 }
 
-export const NotifierPlugin: Plugin = async ({ client, directory }) => {
-  await captureStartupWindowId()
+export function createV1PluginHooks(
+  client: Parameters<Plugin>[0]["client"],
+  directory: string,
+  hooks: DeliveryHooks = {},
+) {
   const clientEnv = process.env.OPENCODE_CLIENT
-  if (clientEnv && clientEnv !== "cli" && !loadConfig().enableOnDesktop) return {}
   const notifier = createNotifier({
     async info(id) {
       try {
@@ -128,7 +131,7 @@ export const NotifierPlugin: Plugin = async ({ client, directory }) => {
       }
     },
     permissionPending: (_id, requestID) => isPermissionStillPending(client, requestID),
-  }, directory)
+  }, directory, "all", hooks)
   const isCLI = isCLIClient(clientEnv)
   const connected = () => void notifier.notify("client_connected").catch(() => undefined)
   const connectedTimer = isCLI ? undefined : setTimeout(connected, 100)
@@ -140,7 +143,7 @@ export const NotifierPlugin: Plugin = async ({ client, directory }) => {
       clearTimeout(connectedTimer)
       notifier.dispose()
     },
-    async event({ event }) {
+    async event({ event }: { event: unknown }) {
       try {
         const type = asRecord(event)?.type
         const sessionID = getSessionIDFromEvent(event)
@@ -176,7 +179,7 @@ export const NotifierPlugin: Plugin = async ({ client, directory }) => {
     "permission.ask": async () => {
       try { await notifier.permission(null, null, true) } catch {}
     },
-    "tool.execute.before": async (input) => {
+    "tool.execute.before": async (input: { tool: string }) => {
       try {
         if (input.tool === "question" || input.tool === "plan_exit") {
           await notifier.notify(input.tool, getStringField(asRecord(input), "sessionID"))
@@ -184,6 +187,13 @@ export const NotifierPlugin: Plugin = async ({ client, directory }) => {
       } catch {}
     },
   }
+}
+
+export const NotifierPlugin: Plugin = async ({ client, directory }) => {
+  await captureStartupWindowId()
+  const clientEnv = process.env.OPENCODE_CLIENT
+  if (clientEnv && clientEnv !== "cli" && !loadConfig().enableOnDesktop) return {}
+  return createV1PluginHooks(client, directory)
 }
 
 export default {

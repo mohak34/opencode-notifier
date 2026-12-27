@@ -868,6 +868,32 @@ The plugin then prints most of its decisions (focus checks, skipped alerts, some
 **OpenCode 2: Duplicate alerts across terminals?**
 Terminals agree on who alerts through a folder in the temp directory (usually `/tmp/opencode-notifier-<uid>` on Linux). For safety, the plugin refuses to use that folder if it is a symlink, belongs to another user, or others can write to it. Then every terminal alerts on its own. Check the folder's owner and permissions, or delete it and restart OpenCode. A symlinked `/tmp` itself is fine.
 
+## Optional Claude-Mem bridge
+
+You can optionally mirror server-side session events (`complete`, `error`, `plan_exit` by default) to a local [Claude-Mem](https://github.com/thedotmack/claude-mem) worker (`http://127.0.0.1:37777`). This is **off by default** (`claudeMem.enabled: false`, `claudeMem.allowSave: false`, `claudeMem.allowRemote: false`) and makes zero outbound requests unless enabled with a non-empty `project`:
+
+```json
+{
+  "claudeMem": {
+    "enabled": true,
+    "allowSave": true,
+    "project": "my-project",
+    "workerUrl": "http://127.0.0.1:37777",
+    "events": ["complete", "error", "plan_exit"]
+  }
+}
+```
+
+- `enabled` - Enable the Claude-Mem bridge (default: `false`)
+- `allowSave` - Allow posting scrubbed event observations to `POST /api/memory/save` (default: `false`)
+- `project` - Required project bucket for fail-closed isolation (`CLAUDE_MEM_PROJECT` env var also supported)
+- `workerUrl` - Worker base URL (default: `http://127.0.0.1:37777`; loopback-only unless `allowRemote: true` with `https://`)
+- `allowRemote` - Allow non-loopback `https://` worker URLs (default: `false`)
+- `token` - Optional bearer/`X-Claude-Mem-Token` (`CLAUDE_MEM_TOKEN` env var preferred)
+- `events` - Server events to record (default: `["complete", "error", "plan_exit"]`). On OpenCode 2 this runs once on the server so multiple terminal windows do not duplicate writes.
+
+Pinned Claude-Mem MCP presets are also exposed by `getClaudeMemMcpPresets()` (`npx -y claude-mem@17.18.1 mcp` for local stdio and `https://cmem.ai/api/mcp` for OAuth 2.1 PKCE hosted Streamable-HTTP).
+
 ## TypeScript imports
 
 Loading this plugin through OpenCode configuration does not require installing SDKs separately. If a TypeScript project imports the package directly, its declarations reference both OpenCode SDK generations. Install the optional type peers in that project:
